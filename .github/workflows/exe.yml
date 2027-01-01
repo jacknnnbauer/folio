@@ -5,7 +5,7 @@ on:
   push:
     paths: ['desktop/**', 'docs/folio.html', '.github/workflows/exe.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -47,3 +47,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: desktop/test/shots }
+      - name: Put the results on a branch of their own
+        if: always()
+        shell: bash
+        working-directory: desktop
+        run: |
+          mkdir res && cp -r out test/shots res/ && cd res && git init -q -b exe-out
+          git config user.name bot && git config user.email bot@users.noreply.github.com
+          git config core.quotepath off && git add -A && git commit -qm out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" exe-out
