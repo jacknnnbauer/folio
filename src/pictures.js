@@ -154,6 +154,17 @@ export function createPictures({ ask, toast, ownsDraft }) {
       return paths
     },
 
+    /** New pictures this text uses that are not in any file yet. */
+    unsaved: (text) => [...known].filter(([key, p]) => p.fresh && (text.includes(key) || text.includes(encodeURI(key)))).map(([key, p]) => [key, p.blob]),
+    /** Takes back pictures kept with an earlier version. */
+    restore(list) {
+      for (const [key, blob] of list) if (!known.has(key)) keep(key, blob, true)
+      remember()
+      repaint()
+    },
+    /** Whether new pictures can go into the folder without asking anything. */
+    settled: async () => !!folder && (await folder.queryPermission({ mode: 'readwrite' })) === 'granted',
+
     /** Puts new pictures where the saved document will find them. `embed` swaps addresses for data. */
     async place(used, handle, embed) {
       const fresh = [...new Set(used.filter(isLocal).map(keyOf))].filter((k) => known.get(k)?.fresh)

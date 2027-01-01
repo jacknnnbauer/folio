@@ -11,7 +11,7 @@ const HEIGHT = { A4: 1123, 'A4 landscape': 794, A5: 794, letter: 1056 }
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** The document as an <article>, free of editor-only parts. */
-function article(doc, { toggles, size }) {
+export function article(doc, { toggles, size }) {
   const el = document.createElement('article')
   el.className = 'prose'
   el.style.setProperty('--size', `${size}px`)

@@ -10,7 +10,7 @@ const fakeDisk = () => {
   window.disk = {}
   const handle = (name) => ({
     kind: 'file', name,
-    requestPermission: async () => 'granted',
+    requestPermission: async () => 'granted', queryPermission: async () => window.allowed ?? 'granted',
     getFile: async () => new File([disk[name].data], name, { lastModified: disk[name].mtime }),
     createWritable: async () => {
       let data = ''
@@ -411,7 +411,7 @@ export async function run(browser, only = process.env.ONLY ?? '') {
       return [...bad, ...(han.test(document.title) ? [document.title] : [])]
     })
     eq(await left(), []); eq(await p.locator('.ProseMirror summary').getAttribute('data-placeholder'), 'Toggle title')
-    await p.click('#export'); eq(await left(), []); await K(p, 'Escape'); await p.click('#theme'); await p.click('#help'); eq(await left(), []); await K(p, 'Escape')
+    await K(p, 'Control+h'); eq(await left(), []); await K(p, 'Escape'); await p.click('#theme'); await p.click('#past'); await p.waitForTimeout(150); eq(await left(), []); await K(p, 'Escape'); await p.click('#export'); eq(await left(), []); await K(p, 'Escape'); await p.click('#theme'); await p.click('#help'); eq(await left(), []); await K(p, 'Escape')
     // Undo still reaches back to before the switch.
     await p.click('.ProseMirror summary'); await K(p, 'Control+z'); eq(await p.locator('.ProseMirror summary').count(), 0); await K(p, 'Control+Shift+z'); eq(await p.locator('.ProseMirror summary').count(), 1)
     await p.click('.ProseMirror summary'); await K(p, 'Enter'); await T(p, '/num'); await p.waitForSelector('.slash button'); eq(await slash(p), ['Numbered list']); for (const _ of '/num') await K(p, 'Backspace')
@@ -487,9 +487,84 @@ export async function run(browser, only = process.env.ONLY ?? '') {
   test('Ctrl+K 加链接、改链接、取消，接着打字不会盖掉', async (p) => {
     await T(p, '看这里'); await K(p, 'Shift+ArrowLeft', 'Shift+ArrowLeft', 'Control+k'); eq(await p.evaluate(() => document.activeElement.id), 'href'); await T(p, 'example.com'); await K(p, 'Enter'); await T(p, '好')
     eq(await source(p), '看[这里](https://example.com)好\n')
-    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); eq(await p.inputValue('#href'), 'https://example.com'); await K(p, 'Escape'); await T(p, '儿'); eq(await source(p), '看[这儿里](https://example.com)好\n')
-    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); await K(p, 'Backspace', 'Enter'); eq(await source(p), '看这儿里好\n')
-    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'End', 'Control+k'); eq(await p.locator('#toast').innerText(), '先选中文字，再加链接。')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(200); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); eq(await p.inputValue('#href'), 'https://example.com'); await K(p, 'Escape'); await T(p, '儿'); eq(await source(p), '看[这儿里](https://example.com)好\n')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(200); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); await K(p, 'Backspace', 'Enter'); eq(await source(p), '看这儿里好\n')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(200); await K(p, 'End', 'Control+k'); eq(await p.locator('#toast').innerText(), '先选中文字，再加链接。')
+  })
+
+  const marked = (p) => p.evaluate(() => [document.querySelectorAll('.ProseMirror .found').length, document.querySelector('.ProseMirror .now')?.textContent ?? '', document.querySelector('#findcount').textContent])
+  const visible = (p, text) => p.evaluate((text) => [...document.querySelectorAll('.ProseMirror p')].some((e) => e.innerText.includes(text) && e.offsetHeight > 0), text)
+  test('查找：找得到收起的折叠块里的字，查的时候不改文稿', async (p) => {
+    await write(p, book); await p.click('#source'); await p.click('#source'); await p.click('.ProseMirror h2'); await p.waitForTimeout(80)
+    await K(p, 'Control+f'); await T(p, '乙'); eq(await marked(p), [1, '乙', '1 / 1']); eq([await visible(p, '乙'), await opened(p)], [true, 0])
+    await p.fill('#findtext', '章'); eq((await marked(p))[2], '1 / 2'); eq(await visible(p, '乙'), false); await K(p, 'Enter'); eq((await marked(p))[2], '2 / 2'); await K(p, 'Enter'); eq((await marked(p))[2], '1 / 2'); await K(p, 'Shift+Enter'); eq((await marked(p))[2], '2 / 2')
+    await p.fill('#findtext', 'sUMMER'); eq((await marked(p))[1], 'Summer'); await p.fill('#findtext', '.*'); eq(await marked(p), [0, '', '没有找到'])
+    await p.fill('#findtext', '乙'); await K(p, 'Escape'); eq([await p.locator('#find').isVisible(), (await marked(p))[0], await opened(p)], [false, 0, 2]); await T(p, '丁'); eq((await source(p)).includes('乙丁'), true)
+  })
+  test('查找：跨格式的词，选中的词，点进露出来的正文', async (p) => {
+    await write(p, '枣**树**和枣树\n\n<details>\n<summary>题</summary>\n\n枣树里\n\n</details>\n'); await p.click('.ProseMirror > p'); await p.waitForTimeout(80); await K(p, 'Home', 'Shift+ArrowRight', 'Shift+ArrowRight', 'Control+f')
+    eq([await p.inputValue('#findtext'), (await marked(p))[2]], ['枣树', '1 / 3']); await K(p, 'Enter', 'Enter'); eq((await marked(p))[2], '3 / 3')
+    await p.click('.ProseMirror details p, .ProseMirror .toggle p'); await p.waitForTimeout(80); await K(p, 'End'); await T(p, '面'); await K(p, 'Escape'); eq(await p.locator('#find').isVisible(), false); eq((await source(p)).includes('枣树里面'), true)
+  })
+  test('替换：一个、全部，一次撤销，保留格式', async (p) => {
+    await write(p, '小明和**小明**\n\n<details>\n<summary>小明</summary>\n\n小明\n\n</details>\n'); await p.click('.ProseMirror > p'); await p.waitForTimeout(80); await K(p, 'Home', 'Control+h'); await T(p, '小明'); await p.click('#replacement'); await T(p, '小明明')
+    await K(p, 'Enter'); eq((await marked(p))[2], '2 / 4'); await p.click('#replaceall'); await K(p, 'Escape')
+    eq(await source(p), '小明明明和**小明明**\n\n<details>\n<summary>小明明</summary>\n\n小明明\n\n</details>\n')
+    await p.click('.ProseMirror > p'); await p.waitForTimeout(80); await K(p, 'Control+z'); eq((await source(p)).split('\n')[0], '小明明和**小明**')
+    await p.click('.ProseMirror > p'); await p.waitForTimeout(80); await K(p, 'Home', 'Control+h'); await p.fill('#findtext', '小明'); await p.fill('#replacement', ''); await p.click('#replaceall'); await p.focus('#replacement'); await K(p, 'Control+z'); await K(p, 'Escape'); eq((await source(p)).split('\n')[0], '小明明和**小明**')
+  })
+  test('在 / 菜单里打开查找和历史；新建文稿时查找跟着换', async (p) => {
+    await T(p, '一二一'); await cmd(p, '/查找', '查找和替换'); await T(p, '一'); eq((await marked(p))[2], '1 / 2'); await K(p, 'Escape'); eq(await source(p), '一二一\n')
+    await K(p, 'Control+f'); await p.click('#new'); await p.click('#ask button >> text=不保存'); await p.waitForTimeout(100); eq((await marked(p))[2], '没有找到'); await K(p, 'Escape')
+  })
+  const rows = (p) => p.locator('#pastlist button span').allInnerTexts()
+  const pause = (p) => p.waitForTimeout(450)
+  test('历史版本：误删后找回，重开窗口也在', async (p) => {
+    await T(p, '长'.repeat(300)); await pause(p); await K(p, 'Control+a', 'Backspace'); await T(p, '短'); await pause(p); await p.reload(); await p.waitForSelector('body[data-ready]')
+    await p.click('#theme'); await p.click('#past'); await p.waitForSelector('#pastlist button'); await pause(p); eq(await rows(p), ['1 字', '300 字']); eq(await p.locator('#pastgo').isDisabled(), true)
+    await K(p, 'ArrowDown'); await p.waitForFunction(() => !document.querySelector('#pastgo').disabled); eq([await p.locator('#pastnote').innerText(), (await p.locator('#pastview').innerText()).trim().length], ['比现在多 299 字', 300])
+    await K(p, 'Control+Enter'); await p.waitForTimeout(150); eq(await source(p), `${'长'.repeat(300)}\n`)
+  })
+  test('历史版本：没保存就新建，原来那篇在“所有文稿”里；每五分钟一份；清空', async (p) => {
+    await T(p, '# 旧稿'); await p.click('#new'); await p.click('#ask button >> text=不保存'); await p.waitForTimeout(150); await T(p, '新'); await pause(p)
+    await p.evaluate(() => { const now = Date.now; Date.now = () => now() + 6 * 60e3 }); await T(p, '稿'); await pause(p); await T(p, '子'); await pause(p)
+    await cmd(p, '/历史', '历史版本'); await p.waitForSelector('#pastlist button'); eq(await rows(p), ['3 字', '2 字', '1 字'].slice(0, (await rows(p)).length)); await p.click('#pastscope >> text=所有文稿'); eq((await p.locator('#pastlist small').allInnerTexts()).at(-1), '旧稿')
+    await p.locator('#pastlist button').last().click(); await p.waitForFunction(() => !document.querySelector('#pastgo').disabled); await p.click('#pastgo'); await p.click('#ask button >> text=不保存'); await p.waitForTimeout(150); eq([await source(p), await p.locator('#state').innerText()], ['# 旧稿\n', '未保存'])
+    await p.click('#theme'); await p.click('#past'); await p.waitForSelector('#pastlist button'); await p.click('#pastclear'); await p.click('#ask button >> text=全部清空'); await p.waitForTimeout(100); eq(await p.locator('#pastlist button').count(), 0); await K(p, 'Escape')
+  })
+  test('历史版本：没存过的图片也一起找回', async (p) => {
+    await T(p, '图'); await give(p, 'paste', { files: ['a.png'] }); await pause(p); await p.click('#new'); await p.click('#ask button >> text=不保存'); await p.waitForTimeout(150)
+    await p.click('#theme'); await p.click('#past'); await p.waitForFunction(() => document.querySelector('#pastview img')?.naturalWidth === 5); await K(p, 'Control+Enter'); await p.waitForFunction(() => document.querySelector('.ProseMirror img')?.naturalWidth === 5)
+  })
+  test('自动保存：存过一次后停笔就写；别处改过就停下；没权限时提示', async (p) => {
+    await p.click('#theme'); await p.check('#autosave'); await K(p, 'Escape'); await p.click('.ProseMirror'); await T(p, '# 稿'); await p.waitForTimeout(2600); eq(await p.evaluate(() => Object.keys(disk)), [])
+    await K(p, 'Control+s'); await p.waitForFunction(() => disk['稿.md']?.mtime === 1); await T(p, '二'); await p.waitForFunction(() => disk['稿.md'].data === '# 稿二\n' && document.querySelector('#state').textContent === '')
+    await p.evaluate(() => { disk['稿.md'] = { data: '别人改的', mtime: 99 } }); await T(p, '三'); await p.waitForFunction(() => document.querySelector('#state').textContent === '未保存，请按一次 Ctrl+S'); eq(await p.evaluate(() => disk['稿.md'].data), '别人改的')
+    await K(p, 'Control+s'); await p.click('#ask button[value="覆盖"]'); await p.waitForFunction(() => disk['稿.md'].data === '# 稿二三\n')
+    await p.evaluate(() => (window.allowed = 'prompt')); await T(p, '四'); await p.waitForFunction(() => document.querySelector('#state').textContent === '未保存，请按一次 Ctrl+S'); eq(await p.evaluate(() => disk['稿.md'].data), '# 稿二三\n')
+  }, fakeDisk)
+  test('自动保存：写到一半换了文稿，不会串', async (p) => {
+    await p.click('#theme'); await p.check('#autosave'); await K(p, 'Escape'); await p.click('.ProseMirror'); await T(p, '甲'); await K(p, 'Control+s'); await p.waitForFunction(() => disk['甲.md'])
+    await p.evaluate(() => { const open = window.showSaveFilePicker; const f = disk['甲.md']; let v = f.data; Object.defineProperty(disk['甲.md'], 'data', { get: () => v, set: (x) => (v = x) }) })
+    await T(p, '乙'); await p.waitForTimeout(500); await p.click('#new'); await p.click('#ask button >> text=不保存'); await p.waitForTimeout(100); await T(p, '丙'); await p.waitForTimeout(2600)
+    eq([await p.evaluate(() => disk['甲.md'].data), await p.locator('#name').innerText(), await source(p)], ['甲\n', '未命名', '丙\n'])
+  }, fakeDisk)
+
+  test('回答提问后接着打字，字还进正文', async (p) => {
+    for (const how of ['click', 'Enter', 'Escape']) {
+      await T(p, '前'); await K(p, 'Control+o'); await p.waitForSelector('#ask')
+      if (how === 'click') await p.click('#ask button >> text=取消')
+      else { if (how === 'Enter') await p.focus('#ask button[value="取消"]'); await K(p, how) }
+      await p.waitForTimeout(60); await T(p, '后')
+    }
+    eq(await source(p), '前后前后前后\n')
+  })
+
+  test('全部替换：一行里好几处，中间的格式、图片、换行都不动', async (p) => {
+    const text = '甲乙**甲丙**甲[丁甲](https://example.com)![图](a.png)甲\\\n甲*戊*甲`甲`\n\n| 甲 | 甲甲 |\n| --- | --- |\n| 己 | 甲 |\n\n```\n甲 = 甲\n```\n'
+    await write(p, text); const before = await source(p); await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Control+h'); await p.fill('#findtext', '甲'); await p.fill('#replacement', '子丑'); await p.click('#replaceall'); await K(p, 'Escape')
+    eq(await source(p), before.replaceAll('甲', '子丑')); await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Control+z'); eq(await source(p), before)
+    await K(p, 'Control+h'); await p.fill('#findtext', '甲'); await p.fill('#replacement', ''); await p.click('#replaceall'); await K(p, 'Escape'); eq(/甲/.test(await source(p)), false)
   })
 
   const chosen = tests.filter(([name]) => name.includes(only))

@@ -30,6 +30,18 @@ export const EN = {
   '把图片嵌进文件，单独发给别人也能看到': 'Put the pictures inside the file, so it can be sent on its own',
   '下一步会打开打印窗口，在“目标打印机”里选“另存为 PDF”。': 'The print window opens next. Choose “Save as PDF” as the destination.',
   文件名: 'File name', 取消: 'Cancel', '导出 {format}': 'Export {format}', '还没有内容可以导出。': 'There is nothing to export yet.',
+  // find and replace
+  查找: 'Find', 查找和替换: 'Find and replace', 替换: 'Replace', '替换 Ctrl+H': 'Replace Ctrl+H', 替换为: 'Replace with', 全部替换: 'Replace all', 没有找到: 'Not found', '已替换 {n} 处': 'Replaced {n}',
+  上一个: 'Previous', '上一个 Shift+Enter': 'Previous Shift+Enter', 下一个: 'Next', '下一个 Enter': 'Next Enter', '关闭 Esc': 'Close Esc',
+  // earlier versions, and saving by itself
+  历史版本: 'History', 范围: 'Scope', 这篇: 'This document', 所有文稿: 'All documents', 预览: 'Preview', 清空: 'Clear', 恢复这一份: 'Restore this one', 今天: 'Today', 昨天: 'Yesterday',
+  '还没有历史版本。写作时每隔几分钟会留一份。': 'No versions yet. One is kept every few minutes as you write.', '这篇还没有历史版本。': 'No versions of this document yet.',
+  '比现在多 {n} 字': '{n} more words than now', '比现在少 {n} 字': '{n} fewer words than now', 字数和现在一样: 'The same number of words as now',
+  '已恢复。恢复前的内容也留在历史版本里。': 'Restored. What you had before is in the history too.',
+  '清空所有文稿的历史版本？清空后找不回来。正在写的内容和存好的文件不受影响。': 'Clear the history of every document? It cannot be brought back. What you are writing and your saved files stay as they are.', 全部清空: 'Clear all',
+  自动保存到文件: 'Save to the file automatically', '未保存，请按一次 Ctrl+S': 'Unsaved. Press Ctrl+S once',
+  '按 Ctrl+S 存过一次后，停笔几秒就会自动写进文件。': 'Save once with Ctrl+S. From then on the file is written whenever you pause for a few seconds.',
+  '“{name}”在别处被改过，自动保存先停下。按 Ctrl+S 再决定。': '“{name}” was changed somewhere else, so automatic saving has stopped. Press Ctrl+S to decide.',
   // questions and messages
   不保存: 'Don’t save', 覆盖: 'Overwrite', 重新选: 'Choose again', 嵌进文稿: 'Put in the document', 存到文件夹: 'Save to folder',
   '“{name}”还没保存。': '“{name}” has unsaved changes.',

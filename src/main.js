@@ -5,7 +5,9 @@ import { DOMParser as PMParser, Slice } from '@tiptap/pm/model'
 import { EditorState } from '@tiptap/pm/state'
 import * as draft from './draft.js'
 import { splitFrontMatter, toHTML, toMarkdown } from './markdown.js'
-import { setupExport } from './export.js'
+import { article, setupExport } from './export.js'
+import { createFind } from './find.js'
+import * as past from './history.js'
 import { collect, english, paintWords, tr } from './i18n.js'
 import { createPictures } from './pictures.js'
 import { baseExtensions } from './schema.js'
@@ -40,7 +42,7 @@ const remembered = (() => {
 const welcome = () => (english() ? welcomeEn : welcomeZh)
 
 // `text` is the Markdown as of the last load or conversion; `edited` says the editor has moved on from it.
-const file = { name: '', handle: null, saved: '', mtime: 0, eol: '\n', front: '', text: '', edited: false }
+const file = { name: '', handle: null, saved: '', mtime: 0, eol: '\n', front: '', text: '', edited: false, doc: '' }
 let sourceMode = false
 let ownsDraft = false // until start() has read the previous draft
 
@@ -51,13 +53,20 @@ const parseHTML = (html, schema) => {
   return PMParser.fromSchema(schema).parse(el)
 }
 
+const find = createFind({ $, toast: (t) => toast(t) })
 const pictures = createPictures({ ask, toast: (t) => toast(t), ownsDraft: () => ownsDraft })
 
 const editor = new Editor({
   element: $('editor'),
   extensions: [
     ...baseExtensions(pictures.extension),
-    Slash,
+    Slash.configure({
+      more: [
+        ['查找和替换', '', 'chazhao cz tihuan th find search replace', null, () => true, () => find.open()],
+        ['历史版本', '', 'lishi banben lsbb ls history versions', null, () => !demo, () => openPast()],
+      ],
+    }),
+    find.extension,
     Structure,
     TableKeys,
     Placeholder.configure({
@@ -174,11 +183,17 @@ function growSource() {
 }
 
 function load(next) {
-  Object.assign(file, { name: '', handle: null, mtime: 0, eol: '\n' }, next)
+  if (touched || currentText() !== seen.text) keepVersion()
+  clearTimeout(autoTimer)
+  opened++
+  touched = held = false
+  kept = { text: '', time: 0 }
+  Object.assign(file, { name: '', handle: null, mtime: 0, eol: '\n', doc: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` }, next)
   file.saved = next.saved ?? next.text
   pictures.open(file.handle, next.pictures)
   show(next.text)
   scrollTo(0, 0)
+  seen = { text: next.text, count: 0 }
   refresh()
 }
 
@@ -190,6 +205,9 @@ function changed() {
   timer = setTimeout(refresh, 300 + Math.min(cost * 20, 2000))
 }
 
+const countOf = (plain) =>
+  (plain.match(/\p{Script=Han}|[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu) ?? [])
+    .reduce((n, w) => n + (/\p{Script=Han}/u.test(w) ? (w.match(/\p{Script=Han}/gu).length + (/[A-Za-z0-9]/.test(w) ? 1 : 0)) : 1), 0)
 const isDirty = () => currentText() !== file.saved
 
 function refresh() {
@@ -198,15 +216,16 @@ function refresh() {
   const text = currentText()
   const dirty = text !== file.saved
   $('name').textContent = file.name || tr('未命名')
-  $('state').textContent = dirty ? tr('未保存') : ''
+  $('state').textContent = dirty ? tr(held && autosaves() ? '未保存，请按一次 Ctrl+S' : '未保存') : ''
   document.title = `${dirty ? '● ' : ''}${file.name || tr('未命名')} - ${english() ? '{{en}}' : '{{zh}}'}`
   const plain = sourceMode ? text : editor.state.doc.textBetween(0, editor.state.doc.content.size, ' ', ' ')
-  const count = (plain.match(/\p{Script=Han}|[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu) ?? [])
-    .reduce((n, w) => n + (/\p{Script=Han}/u.test(w) ? (w.match(/\p{Script=Han}/gu).length + (/[A-Za-z0-9]/.test(w) ? 1 : 0)) : 1), 0)
+  const count = countOf(plain)
   $('count').textContent = tr('{n} 字', { n: count })
+  noteVersion(text, count)
+  if (dirty && !held && file.handle && autosaves()) planAutosave()
   if (ownsDraft) {
-    const { name, handle, saved, mtime, eol } = file
-    const data = { text, name, saved, mtime, eol }
+    const { name, handle, saved, mtime, eol, doc } = file
+    const data = { text, name, saved, mtime, eol, doc }
     draft.store({ ...data, handle }).catch(() => draft.store(data)).catch(() => (ownsDraft = false))
   }
   cost = performance.now() - began
@@ -279,13 +298,39 @@ const placePictures = (handle) => {
   })
 }
 
+const collectText = () => {
+  const text = currentText()
+  return { text, bytes: file.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text }
+}
+async function writeFile(handle) {
+  const mine = opened
+  const { text, bytes } = collectText()
+  const out = await handle.createWritable()
+  await out.write(bytes)
+  await out.close()
+  const { lastModified } = await handle.getFile()
+  // Another document may have been opened while this one was on its way to the disk.
+  if (mine === opened) Object.assign(file, { handle, name: handle.name, mtime: lastModified, saved: text })
+}
+
 /** Resolves true once the document is safely written. */
 async function saveFile() {
-  let text, bytes
-  const collect = () => {
-    text = currentText()
-    bytes = file.eol === '\r\n' ? text.replace(/\n/g, '\r\n') : text
+  if (saving) return false
+  saving = true
+  try {
+    await autoWriting
+    const done = await saveNow()
+    if (done) {
+      held = false
+      keepVersion()
+      refresh()
+    }
+    return done
+  } finally {
+    saving = false
   }
+}
+async function saveNow() {
   try {
     let { handle } = file
     if (handle) {
@@ -311,12 +356,7 @@ async function saveFile() {
       }
       if (!placed) return false
       pictures.handle = handle
-      collect()
-      const out = await handle.createWritable()
-      await out.write(bytes)
-      await out.close()
-      Object.assign(file, { handle, name: handle.name, mtime: (await handle.getFile()).lastModified, saved: text })
-      refresh()
+      await writeFile(handle)
       toast(tr('已保存'))
       return true
     }
@@ -329,11 +369,10 @@ async function saveFile() {
   }
   // Browsers without direct file access hand the file over as a download.
   await placePictures(null)
-  collect()
+  const { text, bytes } = collectText()
   const name = suggestedName()
   download(name, bytes, 'text/markdown')
   Object.assign(file, { name, saved: text })
-  refresh()
   toast(tr('已下载“{name}”', { name }))
   return true
 }
@@ -342,6 +381,192 @@ function download(name, text, type) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+}
+
+/* ---------- saving by itself ---------- */
+
+// Only ever writes to a file the writer has already saved to, and stops as soon as there is something to decide.
+const canAutosave = !demo && !!window.showSaveFilePicker
+const autosaves = () => canAutosave && $('autosave').checked
+let opened = 0 // goes up with every document put on screen
+let saving = false
+let held = false // waiting for a Ctrl+S
+let autoTimer
+let autoWriting
+
+function planAutosave() {
+  clearTimeout(autoTimer)
+  autoTimer = setTimeout(autosave, 2000)
+}
+function autosave() {
+  clearTimeout(autoTimer)
+  if (!autosaves() || !file.handle || held || saving || autoWriting || !isDirty()) return
+  const mine = opened
+  const hold = (why) => {
+    if (mine !== opened) return
+    held = true
+    if (why) toast(why)
+  }
+  autoWriting = (async () => {
+    const { handle, name, mtime } = file
+    // Asking for permission would put a question in the middle of a sentence. Ctrl+S asks.
+    if ((await handle.queryPermission({ mode: 'readwrite' })) !== 'granted') return hold()
+    const disk = await handle.getFile()
+    if (mtime && disk.lastModified !== mtime) return hold(tr('“{name}”在别处被改过，自动保存先停下。按 Ctrl+S 再决定。', { name }))
+    if (pictures.unsaved(currentText()).length) {
+      if (!(await pictures.settled())) return hold()
+      if (mine !== opened || !(await placePictures(handle))) return hold()
+    }
+    if (mine === opened && !saving) await writeFile(handle)
+  })()
+    .catch(() => hold(tr('没能写入“{name}”，内容还在这里。请检查文件是否还在、是否只读。', { name: file.name })))
+    .finally(() => {
+      autoWriting = undefined
+      refresh()
+    })
+}
+$('autosave').onchange = () => {
+  remembered.setItem('zheye-autosave', $('autosave').checked ? 'on' : 'off')
+  held = false
+  refresh()
+  if ($('autosave').checked && !file.handle) toast(tr('按 Ctrl+S 存过一次后，停笔几秒就会自动写进文件。'))
+}
+
+/* ---------- earlier versions ---------- */
+
+let touched = false // whether this document has been changed since it was opened
+let kept = { text: '', time: 0 } // the version kept last
+let seen = { text: '', count: 0 } // the document as of the last pause in typing
+
+function keepVersion({ text, count } = { text: currentText(), count: seen.count }) {
+  if (demo || !text.trim() || text === kept.text || text === welcomeZh || text === welcomeEn) return
+  kept = { text, time: Date.now() }
+  const { doc, name } = file
+  return past.add({ doc, name, title: titleOf(text), count, text, pictures: pictures.unsaved(text) }).catch(() => {})
+}
+/** Keeps how the document was when it was opened, how it was before a big cut, and how it is every five minutes. */
+function noteVersion(text, count) {
+  const before = seen
+  seen = { text, count }
+  if (text === before.text) return
+  if (!touched || text.length < before.text.length - 200) keepVersion(before)
+  touched = true
+  if (Date.now() - kept.time > 5 * 60e3) keepVersion(seen)
+}
+
+const view = { all: false, list: [], chosen: null, read: null }
+const mine = (v) => v.doc === file.doc || (!!file.name && v.name === file.name)
+async function openPast() {
+  $('themes').hidePopover()
+  await keepVersion()
+  view.list = await past.list().catch(() => [])
+  view.all = !view.list.some(mine)
+  $('history').showModal()
+  listPast()
+}
+function dayName(time) {
+  const at = new Date(time)
+  const today = new Date()
+  const ago = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5)
+  if (ago < 2) return tr(ago < 1 ? '今天' : '昨天')
+  return at.toLocaleDateString(english() ? 'en' : 'zh-CN', { month: 'long', day: 'numeric', ...(at.getFullYear() !== today.getFullYear() && { year: 'numeric' }) })
+}
+function listPast() {
+  for (const b of $('pastscope').children) b.setAttribute('aria-checked', String((b.value === 'all') === view.all))
+  const shown = view.list.filter((v) => view.all || mine(v))
+  const make = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent })
+  let day
+  $('pastlist').replaceChildren(
+    ...shown.flatMap((v) => {
+      const row = make('button', '', '')
+      row.type = 'button'
+      row.version = v
+      row.setAttribute('role', 'option')
+      row.append(
+        make('b', '', new Date(v.id).toLocaleTimeString(english() ? 'en' : 'zh-CN', { hour: '2-digit', minute: '2-digit' })),
+        make('span', '', tr('{n} 字', { n: v.count.toLocaleString() })),
+      )
+      if (view.all) row.append(make('small', '', v.name || v.title))
+      const name = dayName(v.id)
+      const head = name !== day && make('h3', '', name)
+      day = name
+      return head ? [head, row] : [row]
+    }),
+  )
+  if (!shown.length) $('pastlist').append(make('p', '', tr(view.all ? '还没有历史版本。写作时每隔几分钟会留一份。' : '这篇还没有历史版本。')))
+  $('pastclear').disabled = !view.list.length
+  choosePast($('pastlist').querySelector('button'))
+}
+async function choosePast(row) {
+  for (const b of $('pastlist').querySelectorAll('button')) b.setAttribute('aria-selected', String(b === row))
+  view.chosen = row?.version ?? null
+  view.read = null
+  $('pastgo').disabled = true
+  $('pastnote').textContent = ''
+  if (!row) return $('pastview').replaceChildren()
+  row.focus()
+  row.scrollIntoView({ block: 'nearest' })
+  const version = row.version
+  const content = await past.read(version).catch(() => null)
+  if (view.chosen !== version || content?.text === undefined) return
+  view.read = content
+  const el = article(parseHTML(toHTML(splitFrontMatter(content.text)[1]), editor.schema), { toggles: 'open', size: 15 })
+  const own = new Map(content.pictures.map(([k, blob]) => [k, URL.createObjectURL(blob)]))
+  for (const img of el.querySelectorAll('img')) {
+    const url = own.get(decodeURI(img.getAttribute('src') ?? ''))
+    if (url) img.src = url
+  }
+  await pictures.fill(el)
+  if (view.chosen !== version) return
+  $('pastview').replaceChildren(el)
+  $('pastview').scrollTop = 0
+  const same = content.text === currentText()
+  const more = version.count - seen.count
+  $('pastnote').textContent = tr(same ? '和现在一样' : more > 0 ? '比现在多 {n} 字' : more < 0 ? '比现在少 {n} 字' : '字数和现在一样', { n: Math.abs(more).toLocaleString() })
+  $('pastgo').disabled = same
+}
+async function restorePast() {
+  const { chosen, read: content } = view
+  if (!content || $('pastgo').disabled) return
+  if (!mine(chosen)) {
+    if (!(await settle())) return
+    load({ text: content.text, saved: '', name: chosen.name, doc: chosen.doc })
+  } else {
+    await keepVersion()
+    show(content.text)
+    refresh()
+  }
+  pictures.restore(content.pictures)
+  $('history').close()
+  toast(tr('已恢复。恢复前的内容也留在历史版本里。'))
+}
+$('past').onclick = openPast
+$('pastclose').onclick = () => $('history').close()
+$('pastgo').onclick = restorePast
+$('pastscope').onclick = (e) => {
+  if (!e.target.value) return
+  view.all = e.target.value === 'all'
+  listPast()
+}
+$('pastlist').onclick = (e) => {
+  const row = e.target.closest('button')
+  if (row) choosePast(row)
+}
+$('pastclear').onclick = async () => {
+  const a = await ask(tr('清空所有文稿的历史版本？清空后找不回来。正在写的内容和存好的文件不受影响。'), ['取消', '全部清空'])
+  if (a !== '全部清空') return
+  await past.clear().catch(() => {})
+  kept = { text: '', time: 0 }
+  view.list = []
+  listPast()
+}
+$('history').onkeydown = (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return e.preventDefault(), restorePast()
+  const way = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  const rows = [...$('pastlist').querySelectorAll('button')]
+  if (!way || !rows.includes(document.activeElement)) return
+  e.preventDefault()
+  choosePast(rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(document.activeElement) + way))])
 }
 
 /** Gives unsaved work a way out before it is replaced. False means stay. */
@@ -371,11 +596,14 @@ function ask(question, answers) {
     }),
   )
   dialog.append(Object.assign(document.createElement('p'), { textContent: question }), form)
+  const writing = editor.view.hasFocus()
   document.body.append(dialog)
   dialog.showModal()
   return new Promise((ok) =>
     dialog.addEventListener('close', () => {
       dialog.remove()
+      // The browser gives back the focus, but not the cursor if a button was clicked: typing would go nowhere.
+      if (writing) editor.view.focus()
       ok(dialog.returnValue)
     }),
   )
@@ -392,6 +620,7 @@ function toast(text) {
 /* ---------- views ---------- */
 
 function toggleSource() {
+  find.close(true)
   const text = currentText()
   sourceMode = !sourceMode
   if (sourceMode) fillSource(text)
@@ -722,10 +951,16 @@ raw.oninput = () => {
 
 addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('dialog[open]')) return
-  const action = { s: saveFile, o: openFile, '/': toggleSource, k: !sourceMode && editor.view.hasFocus() && askLink }[e.key.toLowerCase()]
+  const action = { s: saveFile, o: openFile, '/': toggleSource, k: !sourceMode && editor.view.hasFocus() && askLink, f: !sourceMode && (() => find.open()), h: !sourceMode && (() => find.open(true)) }[e.key.toLowerCase()]
   if (!action) return
   e.preventDefault()
   action()
+})
+
+addEventListener('keydown', (e) => {
+  if (e.key !== 'F3' || sourceMode || document.querySelector('dialog[open]')) return
+  e.preventDefault()
+  find.step(e.shiftKey ? -1 : 1)
 })
 
 $('sheet').onmousedown = (e) => {
@@ -748,7 +983,11 @@ addEventListener('drop', async (e) => {
   if (await settle()) await read(f, (await handle) ?? null)
 }, true)
 
-addEventListener('visibilitychange', () => document.hidden && refresh())
+addEventListener('visibilitychange', () => {
+  if (!document.hidden) return
+  refresh()
+  autosave()
+})
 addEventListener('beforeunload', (e) => {
   if (ownsDraft) refresh()
   else if (!demo && isDirty()) e.preventDefault()
@@ -766,6 +1005,9 @@ async function start() {
   fillMenu()
   paintTheme()
   showButtons()
+  $('autosaverow').hidden = !canAutosave
+  $('autosave').checked = remembered.getItem('zheye-autosave') === 'on'
+  $('past').hidden = demo
   exporter.words()
   setSize(Number(remembered.getItem('zheye-size')))
   load({ text: '' })

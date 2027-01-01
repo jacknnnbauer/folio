@@ -60,7 +60,7 @@ const fits = (q) => ([name, , words]) => {
 // Put in front of the query while a place to jump to is being looked up; no ordinary query can hold it.
 const JUMP = '\n'
 
-function search(query, state) {
+function search(query, state, more) {
   if (query.startsWith(JUMP)) return places(query.slice(1), state)
   const q = query.toLowerCase().replace(/'/g, '')
   const { $from } = state.selection
@@ -69,7 +69,7 @@ function search(query, state) {
   const title = $from.parent.type.name === 'detailsSummary'
   const main = title ? [] : table ? IN_TABLE.filter((i) => !i[4] || i[4](table)) : ITEMS
   if (!q) return main
-  return [...main.filter(fits(q)), ...(title && q.length < 2 ? [] : AROUND.filter(fits(q)).filter((i) => i[4](state)))]
+  return [...main.filter(fits(q)), ...(title && q.length < 2 ? [] : [...AROUND, ...more].filter(fits(q)).filter((i) => i[4](state)))]
 }
 
 /* ---------- jumping to a title ---------- */
@@ -120,6 +120,10 @@ function jump({ view }, range, { pos }) {
 
 function pick({ editor, range, props: item }) {
   if (item.pos !== undefined) return jump(editor, range, item)
+  if (item[5]) {
+    editor.view.dispatch(editor.state.tr.delete(range.from, range.to))
+    return item[5]()
+  }
   if (item[3]) return item[3](editor.chain().focus().deleteRange(range)).run()
   // Keeps the menu open, now listing the titles.
   editor.view.dispatch(editor.state.tr.insertText(`/${tr('跳到')} `, range.from, range.to))
@@ -220,6 +224,8 @@ function match({ $position }) {
 
 export const Slash = Extension.create({
   name: 'slash',
+  // [name, '', words, null, when, what to do] for things that happen outside the text.
+  addOptions: () => ({ more: [] }),
   // While the menu is open its keys come before those of tables and toggles.
   priority: 300,
   addProseMirrorPlugins() {
@@ -227,7 +233,7 @@ export const Slash = Extension.create({
       Suggestion({
         editor: this.editor,
         char: '/',
-        items: ({ query, editor }) => search(query, editor.state),
+        items: ({ query, editor }) => search(query, editor.state, this.options.more),
         findSuggestionMatch: match,
         allow: ({ state, range }) => ['paragraph', 'heading', 'detailsSummary'].includes(state.doc.resolve(range.from).parent.type.name),
         command: pick,

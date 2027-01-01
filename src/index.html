@@ -38,6 +38,22 @@
 </main>
 <div class="count" id="count"></div>
 
+<div class="float" id="find" role="search" aria-label="查找和替换" hidden>
+  <div>
+    <button type="button" id="replacemore" aria-label="替换" title="替换 Ctrl+H" aria-expanded="false"></button>
+    <input id="findtext" aria-label="查找" placeholder="查找" autocomplete="off" spellcheck="false">
+    <span id="findcount" role="status"></span>
+    <button type="button" id="findprev" aria-label="上一个" title="上一个 Shift+Enter">↑</button>
+    <button type="button" id="findnext" aria-label="下一个" title="下一个 Enter">↓</button>
+    <button type="button" id="findclose" aria-label="关闭" title="关闭 Esc">×</button>
+  </div>
+  <div id="replacerow" hidden>
+    <input id="replacement" aria-label="替换为" placeholder="替换为" autocomplete="off" spellcheck="false">
+    <button type="button" id="replaceone">替换</button>
+    <button type="button" id="replaceall">全部替换</button>
+  </div>
+</div>
+
 <div class="float tools" id="tools" role="toolbar" aria-label="文字样式">
   <div id="marks">
     <button type="button" data-mark="bold" aria-label="加粗" title="加粗 Ctrl+B"><b>粗</b></button>
@@ -107,6 +123,14 @@
   <header><h2 id="guidetitle">使用说明</h2><button type="button" id="guideclose" aria-label="关闭">×</button></header>
   <div id="guidebody" tabindex="-1"></div>
 </dialog>
+<dialog id="history" aria-labelledby="pasttitle">
+  <header><h2 id="pasttitle">历史版本</h2><div id="pastscope" role="radiogroup" aria-label="范围"><button type="button" role="radio" value="this">这篇</button><button type="button" role="radio" value="all">所有文稿</button></div><button type="button" id="pastclose" aria-label="关闭">×</button></header>
+  <div id="pastbody">
+    <div id="pastlist" role="listbox" aria-label="历史版本" tabindex="-1"></div>
+    <div id="pastview" lang="zh-CN" tabindex="0" aria-label="预览"></div>
+  </div>
+  <footer><button type="button" class="quiet" id="pastclear">清空</button><span id="pastnote"></span><button type="button" class="main" id="pastgo">恢复这一份 <kbd>Ctrl+Enter</kbd></button></footer>
+</dialog>
 <div id="themes" class="float" popover>
   <div id="colors" role="radiogroup" aria-label="颜色"></div>
   <div id="sets" role="radiogroup" aria-label="字体"></div>
@@ -114,6 +138,8 @@
     <div role="group" aria-label="字号"><span>字号</span><button type="button" id="smaller" aria-label="缩小">−</button><button type="button" id="size" title="恢复默认字号"></button><button type="button" id="larger" aria-label="放大">+</button></div>
     <div id="languages" role="radiogroup" aria-label="语言"><span>语言</span><button type="button" role="radio" value="zh" lang="zh-CN" data-as-is>中文</button><button type="button" role="radio" value="en" lang="en" data-as-is>English</button></div>
     <label><span>显示编辑按钮</span><input type="checkbox" id="buttons"></label>
+    <label id="autosaverow" hidden><span>自动保存到文件</span><input type="checkbox" id="autosave"></label>
+    <button type="button" id="past">历史版本</button>
     <button type="button" id="help">使用说明</button>
   </div>
 </div>
