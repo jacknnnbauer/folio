@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- 内置字体：思源宋体与霞鹜文楷（裁剪）、Newsreader、Literata、Playfair、Geist、Instrument Sans，均为 SIL Open Font License 1.1 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src * data: blob: file:; font-src data:">
+<title>{{zh}} {{en}}</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMyRjVGRDAiLz48cGF0aCBkPSJNMTQgMTUuNXYxNUwyNiAyM3oiIGZpbGw9IiNGMkQ2NzUiLz48cGF0aCBkPSJNMzIgMjNoMTlNMzIgMzZoMTlNMzIgNDhoMTIiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K">
+<script>/*THEME*/</script>
+<style id="fonts">/*FONTS*/</style>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="bar">
+  <div class="file"><span id="name"></span><span id="state" role="status"></span></div>
+  <nav aria-label="文件">
+    <button type="button" id="new">新建</button>
+    <button type="button" id="open">打开</button>
+    <button type="button" id="save">保存</button>
+    <button type="button" id="export">导出</button>
+  </nav>
+  <nav aria-label="视图">
+    <button type="button" id="source" aria-pressed="false">源码</button>
+    <button type="button" id="theme" popovertarget="themes">主题</button>
+  </nav>
+</header>
+<main class="sheet" id="sheet">
+  <div id="editor"></div>
+  <textarea id="raw" aria-label="Markdown 源码" spellcheck="false" hidden></textarea>
+</main>
+<div class="count" id="count"></div>
+
+<div class="float tools" id="tools" role="toolbar" aria-label="文字样式">
+  <div id="marks">
+    <button type="button" data-mark="bold" aria-label="加粗" title="加粗 Ctrl+B"><b>粗</b></button>
+    <button type="button" data-mark="italic" aria-label="斜体" title="斜体 Ctrl+I"><i>斜</i></button>
+    <button type="button" data-mark="strike" aria-label="删除线" title="删除线 Ctrl+Shift+S"><s>删</s></button>
+    <button type="button" data-mark="code" aria-label="行内代码" title="行内代码 Ctrl+E"><code>码</code></button>
+    <button type="button" data-mark="link" aria-label="链接" title="链接"><u>链</u></button>
+  </div>
+  <form id="linkform" hidden>
+    <input id="href" aria-label="链接地址" placeholder="粘贴链接，留空则取消链接" autocomplete="off">
+    <button type="submit">确定</button>
+  </form>
+</div>
+<div class="float tools" id="tabletools" role="toolbar" aria-label="表格">
+  <button type="button" data-table="addRowAfter">加行</button>
+  <button type="button" data-table="addColumnAfter">加列</button>
+  <button type="button" data-table="deleteRow">删行</button>
+  <button type="button" data-table="deleteColumn">删列</button>
+  <button type="button" data-align="left">左</button>
+  <button type="button" data-align="center">中</button>
+  <button type="button" data-align="right">右</button>
+  <button type="button" data-table="deleteTable">删表</button>
+</div>
+<div class="float tools" id="picturetools" role="toolbar" aria-label="图片">
+  <button type="button" data-width="240">小</button>
+  <button type="button" data-width="480">中</button>
+  <button type="button" data-width="">原大</button>
+  <button type="button" data-width="delete">删图</button>
+</div>
+
+<dialog id="exporter" aria-labelledby="extitle">
+  <header><h2 id="extitle">导出</h2><span id="exdoc"></span><button type="button" id="exclose" aria-label="关闭">×</button></header>
+  <div class="exbody">
+    <div class="exform">
+      <fieldset class="formats" aria-label="格式">
+        <label><input type="radio" name="format" value="pdf"><span><b>PDF</b><small>打印、归档、发给别人</small></span></label>
+        <label><input type="radio" name="format" value="html"><span><b>HTML</b><small>单个网页，浏览器直接打开，折叠块还能点开</small></span></label>
+        <label><input type="radio" name="format" value="md"><span><b>Markdown</b><small>原稿的副本，任何编辑器都能改</small></span></label>
+      </fieldset>
+      <div class="selects" data-for="pdf html">
+        <label>折叠块<select id="extoggles"><option value="open">全部展开</option><option value="asis">和现在一样</option><option value="closed">全部收起</option></select></label>
+        <label>字号<select id="exsize"><option value="15">小</option><option value="17">标准</option><option value="19">大</option></select></label>
+        <label data-for="html">主题<select id="extheme"></select></label>
+        <label data-for="pdf">纸张<select id="expaper"><option value="A4">A4</option><option value="A4 landscape">A4 横向</option><option value="A5">A5</option><option value="letter">Letter</option></select></label>
+      </div>
+      <div class="checks" data-for="pdf">
+        <label><input type="checkbox" id="exnumbers">页码</label>
+        <label><input type="checkbox" id="exheader">页眉写文件名</label>
+      </div>
+      <div class="checks" data-for="html">
+        <label><input type="checkbox" id="exfonts">内嵌字体，在哪里打开都一样（文件会大几 MB）</label>
+      </div>
+      <div class="checks" data-for="md" id="exembedrow">
+        <label><input type="checkbox" id="exembed">把图片嵌进文件，单独发给别人也能看到</label>
+      </div>
+      <p class="exnote" data-for="pdf">下一步会打开打印窗口，在“目标打印机”里选“另存为 PDF”。</p>
+    </div>
+    <div class="preview" aria-hidden="true"><div class="page" id="expage"></div></div>
+  </div>
+  <footer>
+    <label>文件名<input id="exname" spellcheck="false" autocomplete="off"><span id="exext"></span></label>
+    <button type="button" class="quiet" id="excancel">取消</button>
+    <button type="button" class="main" id="exgo"><span id="exgotext"></span><kbd>Ctrl+Enter</kbd></button>
+  </footer>
+</dialog>
+<div id="themes" class="float" popover>
+  <div id="colors" role="radiogroup" aria-label="颜色"></div>
+  <div id="sets" role="radiogroup" aria-label="字体"></div>
+</div>
+<div id="print" data-theme="light"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="picker" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+<script>/*JS*/</script>
+</body>
+</html>

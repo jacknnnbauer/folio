@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{zh}} {{en}}：能折叠的 Markdown 编辑器</title>
+<meta name="description" content="{{zh}}是一个离线的 Markdown 编辑器，整个软件就是一个网页文件。输入 / 插入折叠块、表格和图片，写的时候就是成稿的样子，能导出 PDF 和 HTML。免费开源。">
+<meta property="og:title" content="{{zh}} {{en}}">
+<meta property="og:description" content="把长文章折起来写。离线 Markdown 编辑器，只有一个文件，免费开源。">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28">{{zh}} {{en}}</a>
+  <nav aria-label="网站导航">
+    <a href="#features">功能</a>
+    <a href="#start">开始用</a>
+    <a href="https://github.com/jacknnnbauer/{{slug}}">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <h1>把长文章，折起来写</h1>
+    <p class="lede">{{zh}} {{en}} 是一个离线的 Markdown 编辑器，整个软件就是一个网页文件，双击就能写。不用安装，不用注册，写的内容只在你自己的电脑上。</p>
+    <p class="actions">
+      <a class="btn main" href="{{slug}}.html" download="{{zh}}.html">下载{{zh}}（{{size}} MB）</a>
+      <a class="btn" href="{{slug}}.html">在浏览器里打开</a>
+    </p>
+  </section>
+
+  <section class="stage wrap" aria-label="试写">
+    <div class="themes" role="group" aria-label="换个主题"></div>
+    <iframe src="{{slug}}.html#demo" title="{{zh}}，可以直接在这里试写"></iframe>
+    <p class="note">这是真的{{zh}}，可以直接在里面写。这里的内容不会保存。</p>
+  </section>
+
+  <div id="features">
+    <section class="feature wrap">
+      <div>
+        <h2>写完一条，回车就是下一条</h2>
+        <p>输入 <kbd>/</kbd> 插入折叠块。标题写完按回车，下面就是下一个，可以先把整篇的骨架列完，再逐条展开来写。</p>
+        <p>折叠块里能放文字、表格、图片，也能再放折叠块。<kbd>Tab</kbd> 收进上一条，<kbd>Alt</kbd> 加上下键挪位置。</p>
+      </div>
+      <div class="sample prose-like" aria-hidden="true">
+        <p class="t">第一章　搬家</p>
+        <p class="t">第二章　老邻居</p>
+        <p class="t open">第三章　那年夏天</p>
+        <p class="in">院子里的枣树结得特别多，压弯了两根枝子。</p>
+        <p class="t">第四章　回信</p>
+      </div>
+    </section>
+
+    <section class="feature wrap">
+      <div>
+        <h2>图片和表格，粘贴就行</h2>
+        <p>截图直接粘贴，照片直接拖进来。保存时放进文稿旁边的文件夹，或者嵌进文稿里，由你选。</p>
+        <p>从 Excel 复制一块，粘贴进来就是表格。回车去下一行，列可以单独对齐。</p>
+      </div>
+      <figure><img src="assets/table.webp" width="1400" height="900" loading="lazy" alt="{{zh}}里的一篇文稿，有一张图片和一个表格"></figure>
+    </section>
+
+    <section class="feature wrap">
+      <div>
+        <h2>导出 PDF、HTML 和 Markdown</h2>
+        <p>PDF 可以选纸张、字号和页码，折叠的内容默认全部展开。HTML 是单个网页，发给别人，折叠块照样能点开。</p>
+        <p>文稿本身一直是普通的 .md 文件，别的编辑器也能打开。</p>
+      </div>
+      <figure><img src="assets/export.webp" width="1400" height="900" loading="lazy" alt="导出窗口：左边选格式和选项，右边是页面预览"></figure>
+    </section>
+
+    <section class="type wrap">
+      <h2>每套主题，配一套字</h2>
+      <p>换颜色，字也跟着换；喜欢哪一套，也可以一直用它。宋体和楷体就在文件里，换台电脑打开还是这个样子；黑体用电脑自带的。</p>
+      <ul>
+        <li class="study"><span>书斋</span><b>山里的雾，要到九点多才散</b><i>黑体正文，宋体标题，清楚耐看。</i></li>
+        <li class="longread"><span>长读</span><b>山里的雾，要到九点多才散</b><i>正文也用宋体，像在写一本书。</i></li>
+        <li class="letter"><span>笺纸</span><b>山里的雾，要到九点多才散</b><i>从标题到正文都是楷体，像写信。</i></li>
+        <li class="plate"><span>铜版</span><b>山里的雾，要到九点多才散</b><i>英文标题粗细对比强，像旧报纸。</i></li>
+        <li class="today"><span>今日</span><b>山里的雾，要到九点多才散</b><i>全用黑体，干净直接。</i></li>
+      </ul>
+    </section>
+
+    <section class="quiet wrap">
+      <h2>开始打字，别的都退场</h2>
+      <p>按下第一个键，顶上的按钮和字数就会淡出，只剩你的字。动一下鼠标，它们再回来。</p>
+    </section>
+  </div>
+
+  <section class="start wrap" id="start">
+    <h2>开始用</h2>
+    <ol>
+      <li><b>下载</b><span>得到一个文件：{{zh}}.html。放在哪里都行。</span></li>
+      <li><b>双击打开</b><span>推荐 Chrome 或 Edge，能直接存回原文件。Firefox 和 Safari 里，保存会变成下载一份。</span></li>
+      <li><b>写，然后按 Ctrl+S</b><span>没保存的内容会暂存在浏览器里，关掉再打开还在。</span></li>
+    </ol>
+    <div class="faq">
+      <details><summary>会上传我写的东西吗？</summary><p>不会。{{zh}}没有服务器，断网也能用。只有一种情况会联网：文稿里用了网上的图片，打开时要去那个网址取图。</p></details>
+      <details><summary>折叠块在别的软件里能看吗？</summary><p>折叠块存成标准的 &lt;details&gt; 写法，GitHub 能正常显示和展开。不支持的编辑器会显示成普通文字，内容不会丢。</p></details>
+      <details><summary>怎么更新？</summary><p>重新下载，换掉旧文件。你的文稿是单独的 .md 文件，不受影响。更新前先把正在写的存好。</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>同一作者的作品</h2>
+    <ul class="works">
+      <li><a href="https://jacknnnbauer.github.io/lens/"><img src="assets/lens.png" alt="" width="48" height="48"><b>词镜 Lens</b><span>Windows 上的本地查词软件，查过的词带着原句留下来。</span></a></li>
+      <li><a href="https://jacknnnbauer.github.io/isle/"><img src="assets/isle.webp" alt="" width="48" height="48"><b>声屿 Isle</b><span>不用注册、打开就能听的播客应用，有安卓版和 Windows 版。</span></a></li>
+      <li><a href="./" aria-current="page"><img src="assets/icon.svg" alt="" width="48" height="48"><b>{{zh}} {{en}}</b><span>能折叠的离线 Markdown 编辑器，就是你正在看的这个。</span></a></li>
+    </ul>
+    <p class="small">{{zh}}以 MIT 许可开源 <a href="https://github.com/jacknnnbauer/{{slug}}">源代码</a> <a href="https://github.com/jacknnnbauer/{{slug}}/issues">反馈问题</a></p>
+  </div>
+</footer>
+<script src="themes.js"></script>
+</body>
+</html>

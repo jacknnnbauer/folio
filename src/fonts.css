@@ -1,0 +1,14 @@
+/* Built into the file so the page looks the same on every computer. All SIL OFL 1.1, see src/fonts/. */
+@font-face { font-family: "Han Song"; font-weight: 400; src: url("song-text.woff2") format("woff2"); }
+@font-face { font-family: "Han Song"; font-weight: 700; src: url("song-bold.woff2") format("woff2"); }
+/* Punctuation for Song and Kai in one file: the browser can only close the gap in `：“` when both come from the same font. */
+@font-face { font-family: "Han Marks"; font-weight: 400; src: url("marks.woff2") format("woff2"); unicode-range: U+B7, U+2014, U+2018-2019, U+201C-201D, U+2026, U+3000-301F, U+30FB, U+FF01-FF0F, U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF5E; }
+@font-face { font-family: "Han Marks"; font-weight: 700; src: url("marks-bold.woff2") format("woff2"); unicode-range: U+B7, U+2014, U+2018-2019, U+201C-201D, U+2026, U+3000-301F, U+30FB, U+FF01-FF0F, U+FF1A-FF20, U+FF3B-FF40, U+FF5B-FF5E; }
+@font-face { font-family: "Han Kai"; size-adjust: 106%; src: url("kai.woff2") format("woff2"); }
+/* Latin faces leave quotes, dashes and ellipses to the Chinese font beside them. */
+@font-face { font-family: "Newsreader"; font-weight: 200 800; size-adjust: 107%; src: url("newsreader-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }
+@font-face { font-family: "Newsreader"; font-weight: 200 800; font-style: italic; size-adjust: 107%; src: url("newsreader-italic-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }
+@font-face { font-family: "Literata"; font-weight: 200 900; src: url("literata-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }
+@font-face { font-family: "Playfair"; font-weight: 300 900; size-adjust: 107%; src: url("playfair-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }
+@font-face { font-family: "Geist"; font-weight: 100 900; src: url("geist-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }
+@font-face { font-family: "Instrument Sans"; font-weight: 400 700; src: url("instrument-sans-latin.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-B6, U+B8-FF; }

@@ -1,0 +1,4 @@
+.prose { padding-left: 2em; font-size: var(--size, 17px); }
+.prose :is(pre, blockquote, tr, img, li > p, summary) { break-inside: avoid; }
+.prose pre { white-space: pre-wrap; }
+.prose p { orphans: 2; widows: 2; }

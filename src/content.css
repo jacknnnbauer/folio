@@ -1,0 +1,74 @@
+/* How a document looks. Shared by the editor, the HTML export and the printed page. */
+:root {
+  --sans: "Instrument Sans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "HarmonyOS Sans SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "SF Mono", Consolas, "JetBrains Mono", Menlo, var(--sans), monospace;
+}
+
+/* One line is 32px at the default size, and every gap is a fraction of it. */
+.prose {
+  font: 17px/1.882 var(--body);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  line-break: strict;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+}
+.prose :is(p, ul, ol) { margin: 0 0 .7em; }
+.prose :is(h1, h2, h3, h4, h5, h6) { margin: 1.9em 0 .55em; line-height: 1.4; font-family: var(--bold); font-weight: 600; break-after: avoid; }
+.prose :is(h1, h2) { font-family: var(--head); font-weight: var(--head-weight); letter-spacing: .015em; }
+.prose h1 { font-size: 2em; margin-bottom: .7em; }
+.prose h2 { font-size: 1.47em; }
+.prose h3 { font-size: 1.18em; margin-top: 1.7em; }
+.prose :is(h4, h5, h6) { font-size: 1em; }
+.prose :is(h5, h6) { color: var(--soft); }
+.prose > :first-child { margin-top: 0; }
+.prose strong { font-family: var(--bold); font-weight: 600; }
+/* Chinese has no italic: emphasis changes to another face instead, and nothing is slanted by machine. */
+.prose em { font-family: var(--em); font-synthesis-style: none; }
+.prose a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: .24em; }
+
+.prose :is(ul, ol) { padding-left: 1.5em; }
+.prose :is(li, li > div) > p { margin: 0 0 .2em; }
+.prose li > :is(ul, ol), .prose li > div > :is(ul, ol) { margin-bottom: 0; }
+.prose li::marker { color: var(--soft); font-variant-numeric: tabular-nums; }
+.prose ul[data-type="taskList"] { list-style: none; padding: 0; }
+.prose ul[data-type="taskList"] li { display: flex; gap: .6em; }
+.prose ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
+.prose input[type="checkbox"] { width: .95em; height: .95em; margin: 0; vertical-align: -.12em; accent-color: var(--accent); }
+.prose li[data-checked="true"] > div > p { color: var(--soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+
+.prose blockquote { margin: 1.1em 0; padding-left: 1.2em; border-left: 3px solid var(--mark); }
+.prose blockquote > :last-child { margin-bottom: 0; }
+.prose hr { border: 0; height: 1px; background: var(--line); margin: 2.2em 0; }
+.prose code { font: .86em var(--mono); background: var(--tint); padding: .18em .38em; border-radius: 4px; text-autospace: no-autospace; }
+.prose pre { margin: 1.1em 0; padding: 1.1em 1.3em; background: var(--tint); border-radius: 6px; overflow-x: auto; font: .82em/1.7 var(--mono); text-autospace: no-autospace; }
+.prose pre code { font: inherit; background: none; padding: 0; }
+.prose img { max-width: 100%; height: auto; vertical-align: middle; border-radius: 4px; }
+.prose .tableWrapper { overflow-x: auto; margin: 1.1em 0; }
+.prose table { border-collapse: collapse; min-width: 50%; font-size: .9em; line-height: 1.7; }
+.prose :is(th, td) { position: relative; min-width: 5.5em; padding: .5em 1.4em .5em 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.prose th { border-bottom: 1.5px solid var(--ink); font-family: var(--bold); font-weight: 600; }
+.prose :is(th, td) p { margin: 0; }
+.prose [data-raw] { font: .85em/1.6 var(--mono); color: var(--soft); background: none; white-space: pre-wrap; }
+.prose pre[data-raw] { padding: 0 0 0 1em; border-left: 1px dashed var(--soft); border-radius: 0; }
+
+/* A toggle is an ordinary line with a triangle hung in the margin. */
+.prose .toggle { --hang: 2em; position: relative; margin: 0 0 .25em calc(-1 * var(--hang)); padding-left: var(--hang); }
+.prose .toggle + :not(.toggle, h1, h2, h3, h4, h5, h6) { margin-top: .7em; }
+.prose .toggle .toggle, .prose :is(li, blockquote) .toggle { margin-left: -.3em; --hang: 1.7em; }
+.prose summary { display: block; list-style: none; min-height: 1.882em; }
+.prose summary::-webkit-details-marker { display: none; }
+.prose .toggle > button, .prose details > summary::before {
+  content: ""; position: absolute; left: 0; top: 0; width: var(--hang); height: 1.882em; padding: 0; border: 0; cursor: pointer;
+}
+.prose .toggle > button { background: none; border-radius: 4px; }
+.prose .toggle > button::before, .prose details > summary::before {
+  content: ""; background: var(--accent); clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform .16s ease-out;
+  position: absolute; width: .5em; height: .62em; left: calc(var(--hang) / 2 - .32em); top: .64em;
+}
+.prose .toggle.is-open > button::before, .prose details[open] > summary::before { transform: rotate(90deg); }
+.prose .toggle.is-open::after, .prose details[open]::after {
+  content: ""; position: absolute; left: calc(var(--hang) / 2 - .1em); top: 2.05em; bottom: .3em; width: 1px; background: color-mix(in srgb, var(--soft) 40%, var(--line));
+}
+.prose div[data-type="detailsContent"] { padding-top: .2em; }
+.prose div[data-type="detailsContent"] > :last-child { margin-bottom: .3em; }

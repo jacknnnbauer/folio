@@ -1,0 +1,392 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const URL_ = pathToFileURL(path.resolve(`${JSON.parse(await readFile('name.json', 'utf8')).zh}.html`)).href
+
+// Stands in for the system file dialogs, keeping "disk" files in window.disk.
+const fakeDisk = () => {
+  window.disk = {}
+  const handle = (name) => ({
+    kind: 'file', name,
+    requestPermission: async () => 'granted',
+    getFile: async () => new File([disk[name].data], name, { lastModified: disk[name].mtime }),
+    createWritable: async () => {
+      let data = ''
+      return { write: async (d) => (data = d), close: async () => (disk[name] = { data, mtime: (disk[name]?.mtime ?? 0) + 1 }) }
+    },
+  })
+  window.showSaveFilePicker = async ({ suggestedName }) => handle(suggestedName)
+  window.showOpenFilePicker = async () => [handle(window.pick)]
+}
+
+// A folder holding 文稿.md, with the same fake disk underneath: keys are paths.
+const fakeFolder = () => {
+  const folder = (prefix, name) => ({
+    kind: 'directory', name,
+    requestPermission: async () => 'granted', queryPermission: async () => 'granted', isSameEntry: async () => false,
+    resolve: async (h) => (window.elsewhere ? null : [h.name]),
+    getDirectoryHandle: async (n) => folder(`${prefix}${n}/`, n),
+    getFileHandle: async (n, o) => {
+      const key = prefix + n
+      if (!disk[key] && !o?.create) throw new DOMException('', 'NotFoundError')
+      return { getFile: async () => disk[key].data, createWritable: async () => { let d; return { write: async (x) => (d = x), close: async () => (disk[key] = { data: d, mtime: 1 }) } } }
+    },
+  })
+  window.showDirectoryPicker = async () => folder('', '稿子')
+}
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg=='
+const give = (page, kind, data, selector = '.ProseMirror') => page.evaluate(([kind, data, selector, PNG]) => {
+  const d = new DataTransfer()
+  for (const [type, value] of Object.entries(data)) {
+    if (type === 'files') for (const n of value) d.items.add(new File([Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0))], n, { type: 'image/png' }))
+    else d.setData(type, value)
+  }
+  const el = document.querySelector(selector)
+  const at = el.getBoundingClientRect()
+  el.dispatchEvent(kind === 'paste' ? new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })
+    : new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true, clientX: at.left + 5, clientY: at.top + 5 }))
+}, [kind, data, selector, PNG])
+
+export async function run(browser) {
+  const errors = []
+  let failed = 0
+  const tests = []
+  const fresh = async (context, init) => {
+    const page = await context.newPage()
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+    page.on('request', (r) => /^https?:/.test(r.url()) && errors.push(`联网请求 ${r.url()}`))
+    if (init) await page.addInitScript(init)
+    await page.goto(URL_)
+    await page.waitForSelector('body[data-ready]')
+    return page
+  }
+  const source = async (page) => {
+    await page.click('#source')
+    const text = await page.inputValue('#raw')
+    await page.click('#source')
+    // Focus returns to the editor on the next frame; a click faster than that is not a person.
+    await page.waitForTimeout(100)
+    return text
+  }
+  const blank = async (page) => {
+    await page.click('#new')
+    if (await page.locator('#ask[open]').count()) await page.click('#ask button[value="不保存"]')
+    await page.waitForFunction(() => document.querySelector('.ProseMirror').innerText.trim() === '' && document.activeElement.matches('.ProseMirror'))
+    await page.waitForTimeout(50)
+  }
+  const eq = (got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`\n    想要 ${JSON.stringify(want)}\n    得到 ${JSON.stringify(got)}`)
+  }
+  const test = (name, fn, init) => tests.push([name, fn, init])
+  // Every test gets its own browser profile, so they can run side by side.
+  const runOne = async ([name, fn, init]) => {
+    const context = await browser.newContext({ viewport: { width: 1100, height: 800 } })
+    context.setDefaultTimeout(8000)
+    const page = await fresh(context, init)
+    try {
+      await blank(page)
+      await fn(page)
+    } catch (e) {
+      failed++
+      console.log(`✗ ${name}: ${e.message.split('\nCall log')[0]}`)
+    }
+    await context.close()
+  }
+  const slash = (page) => page.locator('.slash:not([hidden]) button').allInnerTexts().then((l) => l.map((s) => s.split('\n')[0]))
+  const T = (page, s) => page.keyboard.type(s)
+  const K = async (page, ...keys) => { for (const k of keys) await page.keyboard.press(k) }
+
+  const zd = async (p) => { await T(p, '/zd'); await p.waitForSelector('.slash button'); eq(await slash(p), ['折叠块']); await K(p, 'Enter'); await p.waitForTimeout(60) }
+  const box = (title, body = '', open = '') => `<details${open && ' open'}>\n<summary>${title}</summary>\n\n${body && body + '\n\n'}</details>`
+  test('写完标题按回车出现下一个折叠块，空标题回车结束', async (p) => {
+    await zd(p); await T(p, '一'); await K(p, 'Enter'); await T(p, '二'); await K(p, 'Enter'); await T(p, '三'); await K(p, 'Enter', 'Enter'); await T(p, '普通')
+    eq(await source(p), [box('一'), box('二'), box('三'), '普通\n'].join('\n\n'))
+  })
+  test('写完正文，空行回车出现下一个折叠块', async (p) => {
+    await zd(p); await T(p, '一'); await K(p, 'Control+Enter'); await T(p, '内容'); await K(p, 'Enter', 'Enter'); await T(p, '二'); await K(p, 'Enter', 'Enter'); await T(p, '外面')
+    eq(await source(p), [box('一', '内容', 1), box('二'), '外面\n'].join('\n\n'))
+  })
+  test('已有正文的折叠块：收起时回车不动正文，展开时回车进正文', async (p) => {
+    await p.click('#source'); await p.fill('#raw', box('一', '旧') + '\n\n尾\n'); await p.click('#source')
+    await p.click('.ProseMirror summary'); await K(p, 'End', 'Enter'); await T(p, '二')
+    eq(await source(p), [box('一', '旧'), box('二'), '尾\n'].join('\n\n'))
+    await p.click('.ProseMirror button >> nth=0'); await p.click('.ProseMirror summary >> nth=0'); await K(p, 'End', 'Enter'); await T(p, '新')
+    eq(await source(p), [box('一', '新\n\n旧', 1), box('二'), '尾\n'].join('\n\n'))
+  })
+  test('标题中间回车拆开，开头回车在上面插入，可撤销', async (p) => {
+    await zd(p); await T(p, '甲乙'); await K(p, 'ArrowLeft', 'Enter'); eq(await source(p), [box('甲'), box('乙') + '\n'].join('\n\n'))
+    await p.click('.ProseMirror summary >> nth=0'); await p.waitForTimeout(80); await K(p, 'Home'); await p.waitForTimeout(50); await K(p, 'Enter'); eq(await source(p), [box(''), box('甲'), box('乙') + '\n'].join('\n\n'))
+    await K(p, 'Control+z'); eq(await source(p), [box('甲'), box('乙') + '\n'].join('\n\n'))
+  })
+  test('点三角展开空折叠块，光标进正文', async (p) => {
+    await zd(p); await T(p, '题'); await p.click('.ProseMirror button'); await p.waitForTimeout(60); await T(p, '文')
+    eq(await source(p), box('题', '文', 1) + '\n')
+  })
+  test('中文、英文、拼音都能搜到', async (p) => {
+    for (const q of ['/折', '/tog', '/zhedie', '/zdk']) { await T(p, q); await p.waitForTimeout(60); eq((await slash(p))[0], '折叠块'); for (const _ of q) await K(p, 'Backspace') }
+  })
+  test('、在行首也能唤出菜单，行中不会', async (p) => {
+    await T(p, '、'); await p.waitForTimeout(60); eq((await slash(p)).length, 13)
+    await K(p, 'Backspace'); await T(p, '苹果、'); await p.waitForTimeout(60); eq(await slash(p), [])
+  })
+  test('网址、分数、无匹配时不出菜单，回车照常换行', async (p) => {
+    for (const s of ['https://', 'a/', '1/', '和/或']) { await T(p, s); await p.waitForTimeout(60); eq(await slash(p), []); await K(p, 'Enter') }
+    eq((await p.locator('.ProseMirror > p').count()), 5)
+  })
+  test('Esc 关掉菜单并保留文字', async (p) => {
+    await T(p, '/bt'); await p.waitForTimeout(60); eq((await slash(p)).length, 3); await K(p, 'Escape'); eq(await slash(p), [])
+    eq(await source(p), '/bt\n')
+  })
+  test('方向键与鼠标选择', async (p) => {
+    await T(p, '/'); await K(p, 'ArrowDown', 'ArrowDown', 'Enter'); await T(p, '二'); await K(p, 'Enter'); await T(p, '/')
+    await p.click('.slash button:has-text("引用")'); await T(p, '话')
+    eq(await source(p), '## 二\n\n> 话\n')
+  })
+  test('已有文字变成折叠标题', async (p) => {
+    await T(p, '已有的字/toggle'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '！')
+    eq(await source(p), '<details>\n<summary>已有的字！</summary>\n\n</details>\n')
+  })
+  test('折叠可嵌套，可放进列表', async (p) => {
+    await T(p, '/zd'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '外'); await K(p, 'Control+Enter'); await T(p, '/zd'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '内')
+    eq(await source(p), '<details open>\n<summary>外</summary>\n\n<details>\n<summary>内</summary>\n\n</details>\n\n</details>\n')
+    await blank(p); await T(p, '- 项'); await T(p, '/zd'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '题')
+    eq(await source(p), '- 项\n\n  <details>\n  <summary>题</summary>\n\n  </details>\n')
+  })
+  test('收起后内容隐藏，状态写进文件，快捷键与按钮都行', async (p) => {
+    await T(p, '/zd'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '题'); await K(p, 'Control+Enter'); await T(p, '藏')
+    await K(p, 'Control+Enter'); eq(await p.locator('.ProseMirror p:has-text("藏")').isVisible(), false)
+    await T(p, '2'); eq(await source(p), '<details>\n<summary>题2</summary>\n\n藏\n\n</details>\n')
+    await p.click('.ProseMirror button[aria-label="展开"]'); eq(await p.locator('.ProseMirror p:has-text("藏")').isVisible(), true)
+    await K(p, 'Control+z'); eq(await p.locator('.ProseMirror p:has-text("藏")').isVisible(), false)
+  })
+  test('标题开头退格取消折叠；表情能整个删掉', async (p) => {
+    await T(p, '/zd'); await p.waitForTimeout(60); await K(p, 'Enter'); await p.waitForTimeout(60); await T(p, '题😀'); await K(p, 'Backspace')
+    eq(await p.locator('.ProseMirror summary').innerText(), '题'); await K(p, 'Home', 'Backspace')
+    eq(await source(p), '题\n')
+  })
+  test('收起和展开的标题里，各种删除都正常', async (p) => {
+    const title = () => p.locator('.ProseMirror summary').innerText().then((t) => t.trim())
+    for (const open of [false, true]) {
+      await blank(p); await zd(p); await T(p, 'one two👨‍👩‍👧😀')
+      if (open) { await p.click('.ProseMirror button'); await p.click('.ProseMirror summary'); await K(p, 'End') }
+      await K(p, 'Backspace'); eq(await title(), 'one two👨‍👩‍👧'); await K(p, 'Backspace'); eq(await title(), 'one two')
+      await K(p, 'Control+Backspace'); eq(await title(), 'one'); await p.waitForTimeout(50)
+      await K(p, 'Home'); await p.waitForTimeout(50); await K(p, 'Delete'); eq(await title(), 'ne')
+      await K(p, 'End'); await p.waitForTimeout(50); await K(p, 'Delete'); eq(await title(), 'ne'); eq(await p.locator('.ProseMirror summary').count(), 1)
+    }
+  })
+  test('在收起的标题里粘贴、连续打表情，光标位置正确', async (p) => {
+    await zd(p); await T(p, '甲乙'); await K(p, 'ArrowLeft'); await p.waitForTimeout(50)
+    await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '粘贴的字'); document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) })
+    await T(p, '😀👍丙'); eq(await p.locator('.ProseMirror summary').innerText(), '甲粘贴的字😀👍丙乙')
+  })
+  test('方向键越过收起的正文', async (p) => {
+    await p.click('#source'); await p.fill('#raw', box('一', '藏') + '\n\n尾\n'); await p.click('#source')
+    await p.click('.ProseMirror summary'); await K(p, 'End'); await p.waitForTimeout(50)
+    await K(p, 'ArrowRight'); await p.waitForTimeout(50); await T(p, 'x'); await K(p, 'ArrowLeft', 'ArrowLeft'); await p.waitForTimeout(50); await T(p, 'y')
+    eq(await source(p), box('一y', '藏') + '\n\nx尾\n')
+  })
+  test('光标在正文里时点三角收起，光标回到标题', async (p) => {
+    await zd(p); await T(p, '题'); await K(p, 'Control+Enter'); await T(p, '文'); await p.click('.ProseMirror button'); await p.waitForTimeout(60); await T(p, '2')
+    eq(await source(p), box('题2', '文') + '\n')
+  })
+  const NOTE = '# 笔记\n\n段 **粗**\n\n' + box('题', '藏') + '\n\n- [x] 做完\n\n<!-- 注释 -->\n'
+  const openNote = async (p) => { await p.click('#source'); await p.fill('#raw', NOTE); await p.click('#source'); await p.click('#export') }
+  test('导出 HTML：能独立打开，折叠块能点，没有脚本', async (p) => {
+    await openNote(p); await p.click('#exporter [value=html]'); await p.selectOption('#extoggles', 'closed'); await p.selectOption('#extheme', 'xuan'); await p.fill('#exname', '我的/笔记')
+    await K(p, 'Control+Enter'); await p.waitForFunction(() => window.disk['我的笔记.html'])
+    const html = await p.evaluate(() => disk['我的笔记.html'].data)
+    eq([/<script/i.test(html), html.includes('注释'), html.length < 40000], [false, false, true])
+    const q = await p.context().newPage(); await q.setContent(html)
+    eq(await q.locator('details').getAttribute('open'), null); await q.click('summary'); eq(await q.locator('text=藏').isVisible(), true)
+    eq(await q.evaluate(() => [document.title, getComputedStyle(document.body).backgroundColor]), ['我的笔记', 'rgb(250, 246, 236)'])
+    eq(await p.locator('#exporter').isVisible(), false); eq(await p.locator('#name').innerText(), '未命名')
+  }, fakeDisk)
+  test('导出 Markdown：和原稿一字不差，不改变当前文件', async (p) => {
+    await openNote(p); await p.click('#exporter [value=md]'); await p.click('#exgo'); await p.waitForFunction(() => window.disk['笔记.md'])
+    eq(await p.evaluate(() => disk['笔记.md'].data), NOTE); eq(await p.locator('#state').innerText(), '未保存')
+  }, fakeDisk)
+  test('导出 PDF：打印的是文档而不是界面，折叠内容都在', async (p) => {
+    await openNote(p); await p.click('#exporter [value=pdf]'); await p.click('#exgo')
+    eq(await p.evaluate(() => [window.printed, document.title]), ['笔记', '笔记'])
+    await p.emulateMedia({ media: 'print' })
+    eq(await p.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id)), ['print'])
+    eq(await p.locator('#print >> text=藏').isVisible(), true)
+    await p.evaluate(() => dispatchEvent(new Event('afterprint'))); eq(await p.evaluate(() => [document.querySelector('#print').childElementCount, document.title.includes('文匣')]), [0, true])
+  }, () => { window.print = () => (window.printed = document.title) })
+  test('主题切换后记住', async (p) => {
+    await p.click('#theme'); await p.click('#themes >> text=苔原'); eq(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(24, 35, 29)')
+    await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await p.evaluate(() => document.documentElement.dataset.theme), 'moss')
+  })
+  test('源码里粘贴很长的文字很快，能撤销', async (p) => {
+    await p.click('#source'); await p.fill('#raw', '原来的字')
+    const r = await p.evaluate(() => { const r = document.querySelector('#raw'); r.focus(); r.select(); const d = new DataTransfer(); d.setData('text/plain', '一行字\r\n\r\n'.repeat(20000)); const t = performance.now(); r.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); r.offsetHeight; return [r.value.length, performance.now() - t < 2000] })
+    eq(r, [100000, true]); await K(p, 'Control+z'); eq(await p.inputValue('#raw'), '原来的字')
+  })
+  const both = `(${fakeDisk})();(${fakeFolder})()`
+  const seen = (p) => p.waitForFunction(() => { const i = document.querySelector('.ProseMirror .picture img'); return i?.complete && i.naturalWidth === 5 })
+  test('粘贴图片，保存到旁边的 assets，重新打开还在', async (p) => {
+    await T(p, '前'); await K(p, 'Enter'); await give(p, 'paste', { files: ['image.png'] }); await seen(p); await T(p, '后')
+    await K(p, 'Control+s'); await p.click('#ask button >> text=存到文件夹'); await p.waitForFunction(() => document.querySelector('#state').textContent === '' && disk['前.md'])
+    const [names, text] = await p.evaluate(() => [Object.keys(disk), disk['前.md'].data])
+    eq(names.length, 2); const [, src] = text.match(/^前\n\n!\[\]\((assets\/\d{8}-\d{6}\.png)\)\n\n后\n$/); eq(names.includes(src), true)
+    await p.click('#new'); await p.evaluate(() => (window.pick = '前.md')); await p.click('#open')
+    await p.click('.lost'); await seen(p)
+  }, both)
+  test('图片可以嵌进文稿；选错文件夹会再问', async (p) => {
+    await p.evaluate(() => (window.elsewhere = true)); await give(p, 'paste', { files: ['a.png'] }); await T(p, '图')
+    await K(p, 'Control+s'); await p.click('#ask button >> text=存到文件夹'); await p.waitForFunction(() => document.querySelector('#ask p')?.textContent.includes('里没有')); await p.click('#ask button >> text=取消')
+    await p.waitForTimeout(600); eq(await p.locator('#state').innerText(), '未保存')
+    await K(p, 'Control+s'); await p.click('#ask button >> text=嵌进文稿'); await p.waitForFunction(() => Object.keys(disk).length)
+    eq(await p.evaluate(() => /^!\[\]\(data:image\/png;base64,/.test(Object.values(disk)[0].data)), true); await seen(p)
+  }, both)
+  test('没保存的图片，刷新后还在', async (p) => {
+    await give(p, 'paste', { files: ['照片 1.png'] }); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); await seen(p)
+    eq(/^!\[\]\(assets\/照片-1-[\d-]+\.png\)\n$/.test(await source(p)), true)
+  })
+  test('拖入图片，调大小，导出时带上', async (p) => {
+    await T(p, '# 题'); await K(p, 'Enter'); await T(p, '字'); await give(p, 'drop', { files: ['x.png', 'y.png'] }); eq(await p.locator('.ProseMirror .picture').count(), 2)
+    await p.locator('.picture img').first().click(); await p.click('#picturetools >> text=小'); await p.waitForTimeout(50)
+    eq(/<img src="assets\/x-[\d-]+\.png" alt="" width="240">/.test(await source(p)), true)
+    await p.click('#export'); await p.click('#exporter [value=html]'); await p.click('#exgo'); await p.waitForFunction(() => disk['题.html'])
+    eq(await p.evaluate(() => (disk['题.html'].data.match(/src="data:image\/png;base64,/g) ?? []).length), 2)
+    await p.click('#export'); await p.click('#exporter [value=md]'); await p.click('#exgo'); await p.waitForFunction(() => disk['题.md'])
+    eq(await p.evaluate(() => (disk['题.md'].data.match(/data:image/g) ?? []).length), 2); eq((await source(p)).includes('data:'), false)
+  }, both)
+  test('折叠标题里粘贴图片，放进正文', async (p) => {
+    await zd(p); await T(p, '题'); await give(p, 'paste', { files: ['x.png'] }); await p.waitForTimeout(60); await T(p, '说明')
+    eq((await source(p)).replace(/x-[\d-]+/, 'x'), box('题', '![](assets/x.png)\n\n说明', 'open') + '\n')
+  })
+  test('斜杠菜单插入图片', async (p) => {
+    await T(p, '/tp'); await p.waitForTimeout(80); eq(await slash(p), ['图片']); const [c] = await Promise.all([p.waitForEvent('filechooser'), K(p, 'Enter')])
+    await c.setFiles({ name: 'z.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') }); await seen(p)
+  })
+  const table = async (p) => { await T(p, '/bg'); await p.waitForSelector('.slash button'); await K(p, 'Enter'); await p.waitForTimeout(60) }
+  test('表格：回车往下走，空行回车离开，按列对齐', async (p) => {
+    await table(p); await T(p, '甲'); await K(p, 'Tab'); await T(p, '乙'); await K(p, 'Enter'); await T(p, '1'); await K(p, 'Enter'); await T(p, '2'); await K(p, 'Enter'); await T(p, '3')
+    await p.waitForTimeout(400); await p.click('#tabletools >> text=右'); await K(p, 'Enter', 'Enter'); await T(p, '外面')
+    eq(await source(p), '| 甲 | 乙 |  |\n| --- | ---: | --- |\n|  | 1 |  |\n|  | 2 |  |\n|  | 3 |  |\n\n外面\n')
+  })
+  test('从 Excel 粘贴成表格', async (p) => {
+    await give(p, 'paste', { 'text/html': '<html><body><table><tr><td colspan=2>合并</td><td>丙</td></tr><tr><td rowspan=2><p>一</p><p>二</p></td><td>1</td><td>2</td></tr><tr><td>3</td><td>4|5</td></tr></table></body></html>', 'text/plain': 'x', files: ['image.png'] })
+    eq(await source(p), '| 合并 |  | 丙 |\n| --- | --- | --- |\n| 一<br>二 | 1 | 2 |\n|  | 3 | 4\\|5 |\n')
+    await blank(p); await give(p, 'paste', { 'text/plain': '甲\t乙\r\n1\t2\r\n' }); eq(await source(p), '| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |\n')
+  })
+  test('Tab 把折叠块收进上一个，Shift+Tab 移出来', async (p) => {
+    await zd(p); await T(p, '一'); await K(p, 'Enter'); await T(p, '二'); await K(p, 'Tab'); await T(p, '！')
+    eq(await source(p), box('一', box('二！'), 'open') + '\n'); await K(p, 'Control+End')
+    await p.locator('.ProseMirror summary >> nth=1').click(); await K(p, 'End', 'Shift+Tab'); await T(p, '？'); eq(await source(p), box('一', '', 'open') + '\n\n' + box('二！？') + '\n')
+  })
+  test('Alt+上下移动整块', async (p) => {
+    await T(p, '甲'); await K(p, 'Enter'); await zd(p); await T(p, '乙'); await K(p, 'Alt+ArrowUp'); await T(p, '1')
+    eq(await source(p), box('乙1') + '\n\n甲\n')
+  })
+  test('Tab 不会跳出正文', async (p) => {
+    await T(p, '字'); await K(p, 'Tab'); await T(p, '符'); eq(await source(p), '字符\n')
+  })
+  test('官网里的试写窗口不碰草稿，主题能跟着官网变', async (p) => {
+    await T(p, '我的稿子'); await p.waitForTimeout(600); const q = await p.context().newPage(); await q.goto(URL_ + '#demo'); await q.waitForSelector('body[data-ready]')
+    await q.evaluate(() => postMessage({ theme: 'xuan' }, '*')); await q.waitForFunction(() => document.documentElement.dataset.theme === 'xuan')
+    await q.click('.ProseMirror p'); await T(q, '试试'); await q.waitForTimeout(600); await q.close(); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await source(p), '我的稿子\n')
+  })
+  const fonts = (p) => p.evaluate(() => { const f = (s) => getComputedStyle(document.querySelector(s)).fontFamily.split(',').filter((n) => !/Marks/.test(n)).slice(0, 2).join().replace(/"/g, ''); return [document.documentElement.dataset.set, f('.ProseMirror h1'), f('.ProseMirror p')] })
+  test('字体跟着主题走，也能固定一套，刷新后记住', async (p) => {
+    await T(p, '# 题'); await K(p, 'Enter'); await T(p, '字')
+    await p.click('#theme'); await p.click('#colors >> text=宣纸'); await p.waitForFunction(() => document.documentElement.dataset.set === 'letter')
+    eq(await fonts(p), ['letter', 'Newsreader, Han Kai', 'Newsreader, Han Kai'])
+    await p.click('#sets >> text=长读'); await p.waitForFunction(() => document.documentElement.dataset.set === 'longread'); await p.click('#colors >> text=石墨')
+    eq(await fonts(p), ['longread', 'Literata, Han Song', 'Literata, Han Song'])
+    await K(p, 'Escape'); await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await fonts(p), ['longread', 'Literata, Han Song', 'Literata, Han Song'])
+  })
+  test('导出 HTML 只带用到的字体', async (p) => {
+    await T(p, '# 题'); await p.click('#export'); await p.click('#exporter [value=html]'); await p.selectOption('#extheme', 'xuan'); await p.check('#exfonts'); await p.click('#exgo'); await p.waitForFunction(() => disk['题.html'])
+    eq(await p.evaluate(() => [...new Set(disk['题.html'].data.match(/@font-face \{ font-family: "[^"]+"/g).map((s) => s.match(/"(.+)"/)[1]))].sort()), ['Han Kai', 'Han Marks', 'Han Song', 'Newsreader'])
+  }, fakeDisk)
+  test('打字时界面隐去，动鼠标回来', async (p) => {
+    const shown = () => p.evaluate(() => !document.body.classList.contains('typing'))
+    await T(p, '字'); eq(await shown(), false); await p.mouse.move(300, 300); await p.mouse.move(320, 310); eq(await shown(), true)
+  })
+  test('折叠行没有底色，也不加粗', async (p) => {
+    await zd(p); await T(p, '题')
+    eq(await p.evaluate(() => { const s = document.querySelector('.ProseMirror summary'); const d = s.closest('[data-type=details]'); return [getComputedStyle(d).backgroundColor, getComputedStyle(s).fontWeight] }), ['rgba(0, 0, 0, 0)', '400'])
+  })
+  test('Markdown 快捷输入', async (p) => {
+    await T(p, '# 一'); await K(p, 'Enter'); await T(p, '**粗**字'); await K(p, 'Enter'); await T(p, '[ ] 事'); await K(p, 'Enter', 'Enter'); await T(p, '> 引')
+    eq(await source(p), '# 一\n\n**粗**字\n\n- [ ] 事\n\n> 引\n')
+  })
+  test('选中文字加粗、加链接', async (p) => {
+    await T(p, '文字'); await K(p, 'Shift+Home'); await p.waitForTimeout(400)
+    await p.click('[data-mark="bold"]'); await p.click('[data-mark="link"]'); await T(p, 'example.com'); await K(p, 'Enter')
+    eq(await source(p), '[**文字**](https://example.com)\n')
+  })
+  test('表格工具', async (p) => {
+    await T(p, '/bg'); await p.waitForTimeout(60); await K(p, 'Enter'); await T(p, '甲'); await p.waitForTimeout(400)
+    await p.click('text=删列'); await p.click('text=删行'); await p.click('text=加行')
+    eq(await p.locator('.ProseMirror tr').count(), 3); eq(await p.locator('.ProseMirror tr').first().locator('th,td').count(), 2)
+    await p.click('text=删表'); eq(await p.locator('.ProseMirror table').count(), 0)
+  })
+  test('粘贴 Markdown 变成排版', async (p) => {
+    await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '# 题\r\n\r\n- a\r\n- b'); document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) })
+    eq(await source(p), '# 题\n\n- a\n- b\n')
+  })
+  test('源码里改动，切回后生效', async (p) => {
+    await p.click('#source'); await p.fill('#raw', '<details>\n<summary>S</summary>\n\nx\n\n</details>\n'); await p.click('#source')
+    eq(await p.locator('.ProseMirror summary').innerText(), 'S')
+  })
+  test('脚本不会执行', async (p) => {
+    await p.click('#source'); await p.fill('#raw', '<img src=x onerror="window.hacked=1">\n\n<script>window.hacked=1</script>\n\n[a](javascript:window.hacked=1)\n\n<details><summary><img src=x onerror="window.hacked=1"></summary></details>\n'); await p.click('#source'); await p.waitForTimeout(200)
+    eq(await p.evaluate(() => window.hacked ?? null), null); eq(await p.locator('.ProseMirror a[href^="javascript"]').count(), 0)
+  })
+  test('保存、再次保存、别处改过时先问', async (p) => {
+    await T(p, '# 读书笔记'); await K(p, 'Control+s'); await p.waitForFunction(() => window.disk['读书笔记.md'])
+    eq(await p.locator('#state').innerText(), '')
+    await T(p, '二'); await p.waitForFunction(() => document.querySelector('#state').textContent === '未保存')
+    await p.evaluate(() => { disk['读书笔记.md'] = { data: '别人改的', mtime: 99 } })
+    await K(p, 'Control+s'); await p.click('#ask button[value="取消"]'); eq(await p.evaluate(() => disk['读书笔记.md'].data), '别人改的')
+    await K(p, 'Control+s'); await p.click('#ask button[value="覆盖"]'); await p.waitForFunction(() => disk['读书笔记.md'].data === '# 读书笔记二\n')
+  }, fakeDisk)
+  test('只打开不改，存回去一字不差；改动保留 CRLF 和文件头', async (p) => {
+    const src = '---\r\ntitle: x\r\n---\r\n\r\n* 星号列表\r\n\r\n\r\n标题\r\n====\r\n'
+    await p.evaluate((data) => { disk['a.md'] = { data, mtime: 1 }; window.pick = 'a.md' }, src)
+    await p.click('#open'); await p.waitForFunction(() => document.querySelector('#name').textContent === 'a.md')
+    eq(await p.locator('#state').innerText(), ''); await K(p, 'Control+s'); await p.waitForFunction(() => disk['a.md'].mtime === 2)
+    eq(await p.evaluate(() => disk['a.md'].data), src)
+    await p.click('.ProseMirror h1'); await K(p, 'End'); await T(p, '！'); await K(p, 'Control+s'); await p.waitForFunction(() => disk['a.md'].mtime === 3)
+    eq(await p.evaluate(() => disk['a.md'].data), '---\r\ntitle: x\r\n---\r\n\r\n- 星号列表\r\n\r\n# 标题！\r\n')
+  }, fakeDisk)
+  test('GBK 文件不乱码', async (p) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'zheye-')); const f = path.join(dir, 'g.md')
+    await writeFile(f, Buffer.from([0xc4, 0xe3, 0xba, 0xc3])) // 你好
+    await p.setInputFiles('#picker', f); await p.waitForFunction(() => document.querySelector('#name').textContent === 'g.md')
+    eq(await source(p), '你好')
+  })
+  test('没有文件接口的浏览器改为下载', async (p) => {
+    await T(p, '下载我'); const [d] = await Promise.all([p.waitForEvent('download'), K(p, 'Control+s')])
+    eq([d.suggestedFilename(), await readFile(await d.path(), 'utf8')], ['下载我.md', '下载我\n'])
+  }, () => { delete window.showSaveFilePicker })
+  test('没保存就新建会先问', async (p) => {
+    await T(p, '重要'); await p.click('#new'); await p.click('#ask button[value="取消"]'); eq(await source(p), '重要\n')
+  })
+  test('关掉再打开，内容还在；第二个窗口不会冲掉草稿', async (p) => {
+    await T(p, '没存的字'); await p.waitForTimeout(600)
+    const other = await fresh(p.context()); eq(await other.locator('.ProseMirror').innerText().then((s) => s.trim()), ''); await T(other, '另一个'); await other.waitForTimeout(400); await other.close()
+    await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await source(p), '没存的字\n'); eq(await p.locator('#state').innerText(), '未保存')
+  })
+  test('中文输入法组字时回车不会误选菜单', async (p) => {
+    const cdp = await p.context().newCDPSession(p)
+    await T(p, '/'); await cdp.send('Input.imeSetComposition', { text: "zhe'die", selectionStart: 7, selectionEnd: 7 }); await p.waitForTimeout(80)
+    await cdp.send('Input.insertText', { text: '折叠' }); await p.waitForTimeout(80)
+    eq(await slash(p), ['折叠块']); await K(p, 'Enter'); await T(p, '好')
+    eq(await source(p), '<details>\n<summary>好</summary>\n\n</details>\n')
+  })
+
+  const queue = [...tests]
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await runOne(queue.shift()) }))
+  const real = errors.filter((e) => !/ERR_FILE_NOT_FOUND|example\.com/.test(e))
+  if (real.length) { failed++; console.log('✗ 页面报错:', [...new Set(real)]) }
+  console.log(`界面测试：${tests.length - failed}/${tests.length} 通过`)
+  return failed
+}
