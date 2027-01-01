@@ -2,11 +2,16 @@
 @font-face { font-family: "Heading"; font-weight: 700; font-display: swap; src: url("assets/heading.woff2") format("woff2"); }
 @font-face { font-family: "Sample Song"; src: url("assets/sample-song.woff2") format("woff2"); }
 @font-face { font-family: "Sample Kai"; src: url("assets/sample-kai.woff2") format("woff2"); }
+@font-face { font-family: "En Newsreader"; font-weight: 200 800; src: url("assets/en-newsreader.woff2") format("woff2"); }
+@font-face { font-family: "En Literata"; font-weight: 200 900; src: url("assets/en-literata.woff2") format("woff2"); }
+@font-face { font-family: "En Playfair"; font-weight: 300 900; src: url("assets/en-playfair.woff2") format("woff2"); }
+@font-face { font-family: "En Geist"; font-weight: 100 900; src: url("assets/en-geist.woff2") format("woff2"); }
 :root {
   --paper: #F7F6F3; --tint: #ECEAE4; --line: #DEDBD3; --ink: #1A1B1E; --soft: #62666D; --accent: #2F5FD0; --on-accent: #FFFFFF; --mark: #F2D675;
   --sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --song: "Heading", "Songti SC", "Noto Serif CJK SC", serif;
 }
+:root:lang(en) { --sans: "En Geist", system-ui, sans-serif; --song: "En Newsreader", Georgia, serif; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.85 var(--sans); text-autospace: normal; text-spacing-trim: trim-start; line-break: strict; transition: background-color .3s, color .3s; }
@@ -67,6 +72,10 @@ iframe { display: block; width: 100%; height: min(660px, 78vh); border: 1px soli
 .type .letter :is(b, i) { font-family: "Sample Kai", KaiTi, serif; font-weight: 400; }
 .type .letter i { font-size: 17px; }
 .type .today b { font-family: var(--sans); font-weight: 600; }
+:lang(en) .type li { grid-template-columns: 6em minmax(0, 1fr) minmax(0, 21em); }
+:lang(en) .type .longread :is(b, i) { font-family: "En Literata", Georgia, serif; }
+:lang(en) .type .letter :is(b, i) { font-family: "En Newsreader", Georgia, serif; }
+:lang(en) .type .plate b { font-family: "En Playfair", Georgia, serif; }
 
 .quiet { padding-block: 84px; }
 .quiet p { max-width: 32em; }
@@ -97,13 +106,14 @@ footer h2 { font-size: 24px; }
 
 @media (max-width: 820px) {
   .wrap { padding-inline: 22px; }
-  .top nav { gap: 18px; }
+  .top nav { gap: 18px; white-space: nowrap; }
+  .top nav a[href^="#"] { display: none; }
   .feature, .start ol, .works { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .feature { padding-block: 48px; }
   .stage + div > .feature:first-child { padding-top: 84px; }
   .sample { padding-left: 34px; }
   .quiet, .start, .type { padding-block: 56px; }
-  .type li { grid-template-columns: 1fr; gap: 2px; }
+  .type li, :lang(en) .type li { grid-template-columns: 1fr; gap: 2px; }
   .works a { display: grid; grid-template-columns: 48px 1fr; column-gap: 16px; }
   .works img { grid-row: span 2; }
 }

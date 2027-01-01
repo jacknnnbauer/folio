@@ -6,6 +6,7 @@ import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-detai
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { Plugin, Selection } from '@tiptap/pm/state'
+import { tr } from './i18n.js'
 
 // Syntax the editor has no block for (footnotes, formulas, raw HTML…) is kept
 // verbatim in one of these two nodes, so opening and saving a file never eats it.
@@ -20,7 +21,7 @@ const RawInline = Node.create({
   parseHTML: () => [{ tag: 'span[data-raw]' }],
   renderHTML: ({ node }) => [
     'span',
-    { 'data-raw': '', title: '按原样保留，可在源码里修改' },
+    { 'data-raw': '', title: tr('按原样保留，可在源码里修改') },
     node.attrs.text,
   ],
 })
@@ -35,7 +36,7 @@ const RawBlock = Node.create({
   parseHTML: () => [{ tag: 'pre[data-raw]', priority: 100, preserveWhitespace: 'full' }],
   renderHTML: ({ node }) => [
     'pre',
-    { 'data-raw': '', title: '按原样保留，可在源码里修改' },
+    { 'data-raw': '', title: tr('按原样保留，可在源码里修改') },
     node.attrs.text,
   ],
 })
@@ -254,14 +255,14 @@ export const baseExtensions = (picture = Image.configure({ inline: true, allowBa
   TaskList,
   TaskItem.configure({
     nested: true,
-    a11y: { checkboxLabel: (node) => `待办：${node.textContent || '空'}` },
+    a11y: { checkboxLabel: (node) => tr('待办：{text}', { text: node.textContent || tr('空') }) },
   }),
   Toggle.configure({
     persist: true,
     openWithoutDelay: true,
     HTMLAttributes: { class: 'toggle' },
     renderToggleButton: ({ element, isOpen }) => {
-      element.setAttribute('aria-label', isOpen ? '收起' : '展开')
+      element.setAttribute('aria-label', tr(isOpen ? '收起' : '展开'))
       element.setAttribute('aria-expanded', String(isOpen))
     },
   }),

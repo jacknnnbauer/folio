@@ -4,7 +4,7 @@
 
 <p align="center">能折叠的离线 Markdown 编辑器，整个软件就是一个网页文件。</p>
 
-<p align="center"><a href="https://jacknnnbauer.github.io/folio/">官网</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">在浏览器里打开</a> · <a href="https://github.com/jacknnnbauer/folio/issues">反馈问题</a></p>
+<p align="center"><a href="https://jacknnnbauer.github.io/folio/">官网</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">在浏览器里打开</a> · <a href="https://github.com/jacknnnbauer/folio/issues">反馈问题</a> · <a href="README.en.md">English</a></p>
 
 ![文匣里的一篇文稿](docs/assets/table.webp)
 
@@ -15,6 +15,9 @@
 - **图片**：粘贴、拖入或 `/图片`。保存时放进文稿旁边的 `assets` 文件夹，或者嵌进文稿。
 - **表格**：从 Excel 粘贴直接成表，回车去下一行，按列对齐。
 - **导出**：PDF、HTML、Markdown。
+- **通用的 Markdown**：同样的内容总是同样的写法，在 GitHub 等软件里读出来意思不变。每次测试都会用两个别的解析器核对 600 篇随机文稿。
+- **字号**：按住 `Ctrl` 滚动滚轮，或在设置里改。
+- **界面**：中文和英文。编辑按钮默认不显示，可以在设置里打开；快捷键和技巧在“设置 → 使用说明”。
 - **主题**：七套配色和五套字体搭配，思路来自[词镜 Lens](https://github.com/jacknnnbauer/lens)。
 
 文稿是普通的 `.md` 文件，折叠块存成标准的 `<details>`。编辑器没有专门支持的写法（脚注、公式等）会原样保留。

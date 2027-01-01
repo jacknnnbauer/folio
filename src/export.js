@@ -1,5 +1,6 @@
 import { DOMSerializer, Fragment } from '@tiptap/pm/model'
 import contentCss from './content.css'
+import { english, tr } from './i18n.js'
 import { toMarkdown } from './markdown.js'
 import printCss from './print.css'
 import { THEMES, themeVars } from './themes.js'
@@ -29,7 +30,8 @@ function article(doc, { toggles, size }) {
 /** The @font-face rules this page needs, and no others. */
 function fontFaces(set, body) {
   const wanted = familiesFor(set, !!body.querySelector('em'))
-  return document.getElementById('fonts').textContent.match(/@font-face[^}]*\}/g).filter((face) => wanted.has(face.match(/font-family: "([^"]+)"/)[1])).join('\n')
+  const sheets = ['fonts', ...(english() ? ['latin'] : [])].map((id) => document.getElementById(id).textContent)
+  return sheets.join('\n').match(/@font-face[^}]*\}/g).filter((face) => wanted.has(face.match(/font-family: "([^"]+)"/)[1])).join('\n')
 }
 
 function webpage(body, name, options) {
@@ -44,7 +46,7 @@ function webpage(body, name, options) {
     '@media (max-width: 720px) { .prose { padding-top: 36px; } .prose h1 { font-size: 1.7em; } }',
   ].join('\n')
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="${/\p{Script=Han}/u.test(body.textContent) || !body.textContent.trim() ? 'zh-CN' : 'en'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -69,7 +71,7 @@ function pageRules(name, { paper, numbers, header }) {
     ${numbers ? `@bottom-center { content: counter(page); ${small} }` : ''} }`
 }
 
-/** Wires up the export dialog and returns the function that opens it. */
+/** Wires up the export dialog and returns what opens it and what puts its theme names in the current language. */
 export function setupExport({ $, source, write, toast, remembered, pictures, setFor }) {
   const dialog = $('exporter')
   const scope = document.createElement('style')
@@ -85,7 +87,8 @@ export function setupExport({ $, source, write, toast, remembered, pictures, set
       return {}
     }
   })()
-  $('extheme').append(new Option('跟随系统', 'auto'), ...THEMES.map((t) => new Option(t.name, t.id)))
+  const themes = [{ id: 'auto', name: '跟随系统' }, ...THEMES]
+  $('extheme').append(...themes.map((t) => new Option(t.name, t.id)))
   const controls = { toggles: $('extoggles'), size: $('exsize'), paper: $('expaper'), numbers: $('exnumbers'), header: $('exheader'), theme: $('extheme'), fonts: $('exfonts'), embed: $('exembed') }
   const defaults = { format: 'pdf', toggles: 'open', size: '17', paper: 'A4', numbers: true, header: false, theme: 'auto', fonts: false, embed: true }
   for (const [key, el] of Object.entries(controls)) {
@@ -111,7 +114,7 @@ export function setupExport({ $, source, write, toast, remembered, pictures, set
     for (const el of dialog.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(o.format)
     if (!current.local) $('exembedrow').hidden = true
     $('exext').textContent = `.${o.format}`
-    $('exgotext').textContent = `导出 ${{ pdf: 'PDF', html: 'HTML', md: 'Markdown' }[o.format]}`
+    $('exgotext').textContent = tr('导出 {format}', { format: { pdf: 'PDF', html: 'HTML', md: 'Markdown' }[o.format] })
     const sheet = $('expage')
     sheet.dataset.set = o.set
     sheet.dataset.theme = o.format !== 'html' ? 'light' : o.theme === 'auto' ? 'paper' : o.theme
@@ -196,12 +199,14 @@ export function setupExport({ $, source, write, toast, remembered, pictures, set
   $('exgo').onclick = go
   $('exclose').onclick = $('excancel').onclick = () => dialog.close()
 
-  return () => {
+  const open = () => {
     current = source()
-    if (!current.text.trim()) return toast('还没有内容可以导出。')
+    if (!current.text.trim()) return toast(tr('还没有内容可以导出。'))
     $('exdoc').textContent = current.name
     $('exname').value = current.name
     dialog.showModal()
     paint()
   }
+  const words = () => themes.forEach((t, i) => ($('extheme').options[i].text = tr(t.name)))
+  return { open, words }
 }

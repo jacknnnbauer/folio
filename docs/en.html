@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio: a Markdown editor that folds</title>
+<meta name="description" content="Folio is an offline Markdown editor in a single web page. Type / for toggles, tables and pictures, see the finished page as you write, and export to PDF or HTML. Free and open source.">
+<meta property="og:title" content="Folio">
+<meta property="og:description" content="Fold long writing as you go. An offline Markdown editor in one file, free and open source.">
+<link rel="alternate" hreflang="zh-CN" href="./">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="en.html"><img src="assets/icon.svg" alt="" width="28" height="28">Folio</a>
+  <nav aria-label="Site">
+    <a href="#features">Features</a>
+    <a href="#start">Get started</a>
+    <a href="https://github.com/jacknnnbauer/folio">GitHub</a>
+    <a href="./" lang="zh-CN">中文</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <h1>Fold long writing as you go</h1>
+    <p class="lede">Folio is an offline Markdown editor, and the whole app is one web page. Double-click it and write. Nothing to install, no account, and your words stay on your own computer.</p>
+    <p class="actions">
+      <a class="btn main" href="folio.html" download="Folio.html">Download Folio (6.7 MB)</a>
+      <a class="btn" href="folio.html">Open in the browser</a>
+    </p>
+  </section>
+
+  <section class="stage wrap" aria-label="Try it">
+    <div class="themes" role="group" aria-label="Choose a theme"></div>
+    <iframe src="folio.html#demo-en" title="Folio, ready to write in"></iframe>
+    <p class="note">This is the real editor, so go ahead and type. Nothing here is saved.</p>
+  </section>
+
+  <div id="features">
+    <section class="feature wrap">
+      <div>
+        <h2>Press Enter for the next toggle</h2>
+        <p>Type <kbd>/</kbd> to insert a toggle. Press Enter after its title and the next one is ready, so you can lay out the whole piece first and fill in each part later.</p>
+        <p>A toggle holds text, tables, pictures and more toggles. <kbd>Tab</kbd> moves it into the one above. <kbd>Alt</kbd> with the arrow keys moves it up or down.</p>
+      </div>
+      <div class="sample prose-like" aria-hidden="true">
+        <p class="t">Chapter 1: Moving house</p>
+        <p class="t">Chapter 2: The old neighbours</p>
+        <p class="t open">Chapter 3: That summer</p>
+        <p class="in">The date tree in the yard bore so much fruit that two branches bent to the ground.</p>
+        <p class="t">Chapter 4: A letter back</p>
+      </div>
+    </section>
+
+    <section class="feature wrap">
+      <div>
+        <h2>Paste in pictures and tables</h2>
+        <p>Paste a screenshot or drag in a photo. When you save, choose whether pictures go in a folder beside the document or inside it.</p>
+        <p>Cells copied from Excel paste in as a table. Enter goes to the next row, and each column has its own alignment.</p>
+      </div>
+      <figure><img src="assets/table-en.webp" width="1400" height="900" loading="lazy" alt="A document in Folio with a picture and a table"></figure>
+    </section>
+
+    <section class="feature wrap">
+      <div>
+        <h2>Export to PDF, HTML and Markdown</h2>
+        <p>For PDF, choose the paper, text size and page numbers; toggles are opened for you. HTML is a single page you can send to anyone, and its toggles still work.</p>
+        <p>The document itself is always a plain .md file that reads the same on GitHub and in other editors.</p>
+      </div>
+      <figure><img src="assets/export-en.webp" width="1400" height="900" loading="lazy" alt="The export window, with options on the left and a page preview on the right"></figure>
+    </section>
+
+    <section class="type wrap">
+      <h2>Every theme has its own typefaces</h2>
+      <p>Change the colours and the type changes with them, or keep the set you like for every theme. The fonts are inside the file, so it looks the same on another computer.</p>
+      <ul>
+        <li class="study"><span>Study</span><b>Mist stays on the hills till nine</b><i>Sans-serif text under serif headings.</i></li>
+        <li class="longread"><span>Long read</span><b>Mist stays on the hills till nine</b><i>Serif throughout, like the pages of a book.</i></li>
+        <li class="letter"><span>Letter</span><b>Mist stays on the hills till nine</b><i>Light headings, like a letter.</i></li>
+        <li class="plate"><span>Etching</span><b>Mist stays on the hills till nine</b><i>High-contrast headings, like an old newspaper.</i></li>
+        <li class="today"><span>Today</span><b>Mist stays on the hills till nine</b><i>Sans-serif throughout, clean and direct.</i></li>
+      </ul>
+    </section>
+
+    <section class="quiet wrap">
+      <h2>Start typing and the rest steps back</h2>
+      <p>With the first key you press, the buttons and word count fade out and leave only your words. Move the mouse and they return.</p>
+      <p>Hold <kbd>Ctrl</kbd> and turn the wheel to change the text size. Buttons for bold, lists and so on stay out of sight unless you turn them on in Settings. The interface comes in English and Chinese.</p>
+    </section>
+  </div>
+
+  <section class="start wrap" id="start">
+    <h2>Get started</h2>
+    <ol>
+      <li><b>Download</b><span>You get one file, Folio.html. Keep it anywhere.</span></li>
+      <li><b>Double-click it</b><span>Chrome and Edge can save straight back to your file. In Firefox and Safari, saving downloads a copy.</span></li>
+      <li><b>Write, then press Ctrl+S</b><span>Unsaved text is kept in the browser and is still there when you come back.</span></li>
+    </ol>
+    <div class="faq">
+      <details><summary>Is anything I write uploaded?</summary><p>No. Folio has no server and works without a connection. It goes online in one case only: if a document uses a picture from the web, opening it fetches that picture.</p></details>
+      <details><summary>Do toggles work in other apps?</summary><p>Toggles are saved as standard &lt;details&gt;, which GitHub shows and opens as usual. Editors without support show plain text, and nothing is lost.</p></details>
+      <details><summary>How do I update?</summary><p>Download it again and replace the old file. Your documents are separate .md files and are not affected. Save what you are writing first.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>By the same author</h2>
+    <ul class="works">
+      <li><a href="https://jacknnnbauer.github.io/lens/"><img src="assets/lens.png" alt="" width="48" height="48"><b>Lens</b><span>A dictionary app for Windows that keeps each word with the sentence you found it in.</span></a></li>
+      <li><a href="https://jacknnnbauer.github.io/isle/"><img src="assets/isle.webp" alt="" width="48" height="48"><b>Isle</b><span>A podcast app for Android and Windows. No account, just press play.</span></a></li>
+      <li><a href="en.html" aria-current="page"><img src="assets/icon.svg" alt="" width="48" height="48"><b>Folio</b><span>The offline Markdown editor that folds. You are looking at it.</span></a></li>
+    </ul>
+    <p class="small">Folio is open source under the MIT license <a href="https://github.com/jacknnnbauer/folio">Source code</a> <a href="https://github.com/jacknnnbauer/folio/issues">Report a problem</a></p>
+  </div>
+</footer>
+<script src="themes.js"></script>
+</body>
+</html>

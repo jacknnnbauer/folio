@@ -1,0 +1,8 @@
+/* Quotes, dashes and ellipses as English wants them: narrow, and in the face of the words around them.
+   Only switched on with the English interface; Chinese text needs the full-width ones. */
+@font-face { font-family: "Newsreader"; font-weight: 200 800; size-adjust: 107%; src: url("newsreader-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Newsreader"; font-weight: 200 800; font-style: italic; size-adjust: 107%; src: url("newsreader-italic-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Literata"; font-weight: 200 900; src: url("literata-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Playfair"; font-weight: 300 900; size-adjust: 107%; src: url("playfair-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Geist"; font-weight: 100 900; src: url("geist-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }
+@font-face { font-family: "Instrument Sans"; font-weight: 400 700; src: url("instrument-sans-quotes.woff2") format("woff2"); unicode-range: U+2013-2014, U+2018-2019, U+201C-201D, U+2026; }

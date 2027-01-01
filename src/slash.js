@@ -1,5 +1,6 @@
 import { Extension } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
+import { tr } from './i18n.js'
 
 // [名称, Markdown 写法, 搜索词, 命令]
 const ITEMS = [
@@ -9,14 +10,17 @@ const ITEMS = [
   ['三级标题', '###', 'sanji biaoti sjbt bt h3 heading 3', (c) => c.setHeading({ level: 3 })],
   ['正文', '', 'zhengwen zw text paragraph', (c) => c.setParagraph()],
   ['待办', '[ ]', 'daiban db renwu todo task check', (c) => c.toggleTaskList()],
-  ['无序列表', '-', 'wuxu liebiao wxlb lb bullet list ul', (c) => c.toggleBulletList()],
-  ['有序列表', '1.', 'youxu liebiao yxlb lb number ordered list ol', (c) => c.toggleOrderedList()],
+  ['无序列表', '-', 'wuxu liebiao wxlb lb bulleted list ul', (c) => c.toggleBulletList()],
+  ['有序列表', '1.', 'youxu liebiao yxlb lb numbered ordered list ol', (c) => c.toggleOrderedList()],
   ['引用', '>', 'yinyong yy quote', (c) => c.toggleBlockquote()],
   ['代码块', '```', 'daima dm daimakuai dmk code', (c) => c.toggleCodeBlock()],
   ['表格', '', 'biaoge bg table', (c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true })],
-  ['图片', '', 'tupian tp image picture photo img', (c) => c.pickPicture()],
+  ['图片', '', 'tupian tp photo image picture img', (c) => c.pickPicture()],
   ['分割线', '---', 'fengexian fgx divider hr line', (c) => c.setHorizontalRule()],
 ]
+
+/** Runs one of the items above on `chain`, for the row of buttons. */
+export const insert = (name, chain) => ITEMS.find((i) => i[0] === name)[3](chain)
 
 export function search(query) {
   const q = query.toLowerCase().replace(/'/g, '')
@@ -37,7 +41,7 @@ function menu() {
         b.type = 'button'
         b.setAttribute('role', 'option')
         b.setAttribute('aria-selected', String(i === active))
-        b.append(item[0])
+        b.append(tr(item[0]))
         if (item[1]) b.append(Object.assign(document.createElement('kbd'), { textContent: item[1] }))
         b.onmousedown = (e) => e.preventDefault()
         b.onmousemove = () => i !== active && move(i)
@@ -68,7 +72,7 @@ function menu() {
       el = document.createElement('div')
       el.className = 'float slash'
       el.setAttribute('role', 'listbox')
-      el.setAttribute('aria-label', '插入')
+      el.setAttribute('aria-label', tr('插入'))
       document.body.append(el)
       active = 0
       addEventListener('scroll', place, { passive: true })

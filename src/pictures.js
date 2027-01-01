@@ -1,6 +1,7 @@
 // Pictures sit in an `assets` folder beside the document and the Markdown points at them.
 // Until the document is saved they are kept here (and in the draft); where the browser cannot
 // reach a folder, or the writer prefers one file, they are written into the Markdown itself.
+import { tr } from './i18n.js'
 import Image from '@tiptap/extension-image'
 import { NodeSelection, Selection } from '@tiptap/pm/state'
 import * as draft from './draft.js'
@@ -57,7 +58,7 @@ export function createPictures({ ask, toast, ownsDraft }) {
   const remember = () => {
     if (!ownsDraft()) return
     const fresh = [...known].filter(([, p]) => p.fresh).map(([key, p]) => [key, p.blob])
-    draft.put('pictures', fresh).catch(() => toast('新图片没能暂存，关闭前请先保存。'))
+    draft.put('pictures', fresh).catch(() => toast(tr('新图片没能暂存，关闭前请先保存。')))
   }
 
   async function fetchFrom(dir, key) {
@@ -103,7 +104,7 @@ export function createPictures({ ask, toast, ownsDraft }) {
       const picked = await showDirectoryPicker({ id: 'zheye', mode, ...(handle && { startIn: handle }) })
       const dir = handle ? await home(picked, handle) : picked
       if (dir) return useFolder(dir)
-      const a = await ask(`“${picked.name}”里没有“${handle.name}”。请选文稿所在的文件夹。`, ['取消', '重新选'])
+      const a = await ask(tr('“{folder}”里没有“{name}”。请选文稿所在的文件夹。', { folder: picked.name, name: handle.name }), ['取消', '重新选'])
       if (a !== '重新选') throw new DOMException('', 'AbortError')
     }
   }
@@ -159,7 +160,7 @@ export function createPictures({ ask, toast, ownsDraft }) {
       if (!fresh.length) return true
       let inFolder = !!handle && canPick()
       if (inFolder && !folder && !locked) {
-        const a = await ask(`文稿里有 ${fresh.length} 张新图片。存到文稿旁边的 assets 文件夹，还是嵌进文稿里？嵌入后只有一个文件，但会大很多。`, ['取消', '嵌进文稿', '存到文件夹'])
+        const a = await ask(tr('文稿里有 {n} 张新图片。存到文稿旁边的 assets 文件夹，还是嵌进文稿里？嵌入后只有一个文件，但会大很多。', { n: fresh.length }), ['取消', '嵌进文稿', '存到文件夹'])
         if (!a || a === '取消') return false
         inFolder = a === '存到文件夹'
         if (inFolder) await chooseFolder(handle, 'readwrite')
@@ -173,9 +174,9 @@ export function createPictures({ ask, toast, ownsDraft }) {
         return true
       }
       if (locked) {
-        if (!(await allow(locked, 'readwrite'))) return toast('没有文件夹的写入权限，图片和文稿都没有保存。'), false
+        if (!(await allow(locked, 'readwrite'))) return toast(tr('没有文件夹的写入权限，图片和文稿都没有保存。')), false
         await useFolder(await home(locked, handle))
-      } else if (!(await allow(folder, 'readwrite'))) return toast('没有文件夹的写入权限，图片和文稿都没有保存。'), false
+      } else if (!(await allow(folder, 'readwrite'))) return toast(tr('没有文件夹的写入权限，图片和文稿都没有保存。')), false
       for (const key of fresh) {
         const parts = key.split('/')
         const name = parts.pop()
@@ -212,7 +213,7 @@ export function createPictures({ ask, toast, ownsDraft }) {
         if (locked && (await allow(locked, 'read'))) return await useFolder(api.handle ? await home(locked, api.handle) : locked)
         await chooseFolder(api.handle, 'read')
       } catch (e) {
-        if (e.name !== 'AbortError') toast('没能打开这个文件夹。')
+        if (e.name !== 'AbortError') toast(tr('没能打开这个文件夹。'))
       }
     },
 
@@ -243,15 +244,15 @@ export function createPictures({ ask, toast, ownsDraft }) {
                 if (width) img.width = width
                 else img.removeAttribute('width')
                 if (img.getAttribute('src') !== url) img.src = url
-                img.onerror = () => note(`图片打不开 ${label}`)
+                img.onerror = () => note(tr('图片打不开 {label}', { label }))
                 if (!shown) dom.replaceChildren((shown = img))
               }
               if (!isLocal(src)) return show(src ?? '')
               const key = keyOf(src)
               if (known.has(key)) return show(known.get(key).url)
               if (folder && !missing.has(key)) return void find(key).then(() => views.has(self) && self.paint())
-              if (folder || !canPick()) return note(`找不到图片 ${label}`)
-              note(`图片 ${label}，点这里${locked ? '允许读取' : '选'}文稿所在的文件夹`, () => api.reveal())
+              if (folder || !canPick()) return note(tr('找不到图片 {label}', { label }))
+              note(tr(locked ? '图片 {label}，点这里允许读取文稿所在的文件夹' : '图片 {label}，点这里选文稿所在的文件夹', { label }), () => api.reveal())
             },
             update(next) {
               if (next.type !== node.type) return false

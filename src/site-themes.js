@@ -12,11 +12,11 @@ function pick(id) {
   for (const b of box.children) b.setAttribute('aria-pressed', String(b.value === id))
   tell()
 }
-for (const { id, name, colors } of THEMES) {
+for (const { id, name, en, colors } of THEMES) {
   const b = Object.assign(document.createElement('button'), { type: 'button', value: id })
   const dot = document.createElement('i')
   dot.style.background = `linear-gradient(135deg, ${colors.paper} 50%, ${colors.accent} 50%)`
-  b.append(dot, name)
+  b.append(dot, document.documentElement.lang === 'en' ? en : name)
   b.onclick = () => pick(id)
   box.append(b)
 }

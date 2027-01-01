@@ -49,7 +49,7 @@ const give = (page, kind, data, selector = '.ProseMirror') => page.evaluate(([ki
     : new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true, clientX: at.left + 5, clientY: at.top + 5 }))
 }, [kind, data, selector, PNG])
 
-export async function run(browser) {
+export async function run(browser, only = process.env.ONLY ?? '') {
   const errors = []
   let failed = 0
   const tests = []
@@ -83,7 +83,7 @@ export async function run(browser) {
   const test = (name, fn, init) => tests.push([name, fn, init])
   // Every test gets its own browser profile, so they can run side by side.
   const runOne = async ([name, fn, init]) => {
-    const context = await browser.newContext({ viewport: { width: 1100, height: 800 } })
+    const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1100, height: 800 } })
     context.setDefaultTimeout(8000)
     const page = await fresh(context, init)
     try {
@@ -261,7 +261,7 @@ export async function run(browser) {
     eq((await source(p)).replace(/x-[\d-]+/, 'x'), box('题', '![](assets/x.png)\n\n说明', 'open') + '\n')
   })
   test('斜杠菜单插入图片', async (p) => {
-    await T(p, '/tp'); await p.waitForTimeout(80); eq(await slash(p), ['图片']); const [c] = await Promise.all([p.waitForEvent('filechooser'), K(p, 'Enter')])
+    await T(p, '/tp'); await p.waitForTimeout(80); eq(await slash(p), ['图片']); const chooser = p.waitForEvent('filechooser'); await p.waitForTimeout(150); await K(p, 'Enter'); const c = await chooser
     await c.setFiles({ name: 'z.png', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') }); await seen(p)
   })
   const table = async (p) => { await T(p, '/bg'); await p.waitForSelector('.slash button'); await K(p, 'Enter'); await p.waitForTimeout(60) }
@@ -319,7 +319,7 @@ export async function run(browser) {
   })
   test('选中文字加粗、加链接', async (p) => {
     await T(p, '文字'); await K(p, 'Shift+Home'); await p.waitForTimeout(400)
-    await p.click('[data-mark="bold"]'); await p.click('[data-mark="link"]'); await T(p, 'example.com'); await K(p, 'Enter')
+    await p.click('#tools [data-mark="bold"]'); await p.click('#tools [data-mark="link"]'); await T(p, 'example.com'); await K(p, 'Enter')
     eq(await source(p), '[**文字**](https://example.com)\n')
   })
   test('表格工具', async (p) => {
@@ -383,10 +383,66 @@ export async function run(browser) {
     eq(await source(p), '<details>\n<summary>好</summary>\n\n</details>\n')
   })
 
-  const queue = [...tests]
+  const size = (p) => p.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.ProseMirror')).fontSize))
+  test('Ctrl 加滚轮改字号，设置里也能改，刷新后记住', async (p) => {
+    await T(p, '字'); const ui = await p.evaluate(() => getComputedStyle(document.querySelector('#save')).fontSize)
+    await p.mouse.move(500, 400); await p.keyboard.down('Control'); await p.mouse.wheel(0, -100); await p.waitForTimeout(60); await p.mouse.wheel(0, -100); await p.waitForTimeout(60); await p.keyboard.up('Control')
+    eq(await size(p), 19); await p.mouse.wheel(0, 100); await p.waitForTimeout(60); eq(await size(p), 19)
+    await p.click('#theme'); await p.click('#smaller'); eq([await size(p), await p.locator('#size').innerText()], [18, '18'])
+    eq(await p.evaluate(() => getComputedStyle(document.querySelector('#save')).fontSize), ui)
+    await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await size(p), 18); eq(await source(p), '字\n')
+    await p.click('#theme'); await p.click('#size'); eq(await size(p), 17)
+  })
+  test('改字号时，正在看的那一行不跑', async (p) => {
+    await p.click('#source'); await p.fill('#raw', Array.from({ length: 80 }, (_, i) => `第${i}段${'字'.repeat(90)}`).join('\n\n')); await p.click('#source')
+    await p.evaluate(() => scrollTo(0, 3000)); await p.waitForTimeout(80)
+    const at = () => p.evaluate(() => document.caretRangeFromPoint(innerWidth / 2, 400).startContainer.data.slice(0, 4))
+    const before = await at(); await p.mouse.move(500, 400); await p.keyboard.down('Control'); for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, -100); await p.waitForTimeout(50) } await p.keyboard.up('Control')
+    eq([await size(p), await at()], [23, before])
+  })
+  test('切换英文：界面没有中文，正文不变，刷新后记住', async (p) => {
+    await T(p, 'words'); await K(p, 'Enter'); await T(p, '/zd'); await p.waitForSelector('.slash button'); await K(p, 'Enter')
+    await p.click('#theme'); await p.click('#languages >> text=English'); await K(p, 'Escape')
+    const left = () => p.evaluate(() => {
+      const bad = []; const han = /\p{Script=Han}/u
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      for (let n; (n = walk.nextNode()); ) if (han.test(n.data) && !n.parentElement.closest('script,style,[data-as-is]')) bad.push(n.data)
+      for (const el of document.querySelectorAll('*')) for (const a of el.attributes) if (han.test(a.value) && !/^data-(word|block)$/.test(a.name) && !['src', 'href', 'value'].includes(a.name)) bad.push(`${a.name}=${a.value}`)
+      return [...bad, ...(han.test(document.title) ? [document.title] : [])]
+    })
+    eq(await left(), []); eq(await p.locator('.ProseMirror summary').getAttribute('data-placeholder'), 'Toggle title')
+    await p.click('#export'); eq(await left(), []); await K(p, 'Escape'); await p.click('#theme'); await p.click('#help'); eq(await left(), []); await K(p, 'Escape')
+    // Undo still reaches back to before the switch.
+    await p.click('.ProseMirror summary'); await K(p, 'Control+z'); eq(await p.locator('.ProseMirror summary').count(), 0); await K(p, 'Control+Shift+z'); eq(await p.locator('.ProseMirror summary').count(), 1)
+    await p.click('.ProseMirror summary'); await K(p, 'Enter'); await T(p, '/num'); await p.waitForSelector('.slash button'); eq(await slash(p), ['Numbered list']); for (const _ of '/num') await K(p, 'Backspace')
+    await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await left(), []); eq(await source(p), 'words\n')
+    await p.click('#new'); await p.click('#ask >> text=Don’t save'); await p.waitForFunction(() => document.querySelector('.ProseMirror').innerText.trim() === '')
+    await p.click('#theme'); await p.click('#languages >> text=中文'); eq(await p.locator('#save').innerText(), '保存')
+  })
+  test('编辑按钮默认不显示，打开后能用，刷新后记住', async (p) => {
+    eq(await p.locator('#editbar').isVisible(), false); await p.click('#theme'); await p.check('#buttons'); await K(p, 'Escape')
+    await p.click('.ProseMirror p'); await T(p, '题'); await p.click('#editbar >> text=H2'); eq(await p.locator('#editbar >> text=H2').getAttribute('aria-pressed'), 'true')
+    await K(p, 'Enter'); await p.click('#editbar >> text=粗'); await T(p, '重'); await p.click('#editbar >> text=粗'); await K(p, 'Enter'); await p.click('#editbar >> text=待办'); await T(p, '事')
+    eq(await source(p), '## 题\n\n**重**\n\n- [ ] 事\n'); await p.click('#source'); eq(await p.locator('#editbar').isVisible(), false); await p.click('#source')
+    await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await p.locator('#editbar').isVisible(), true)
+  })
+  test('使用说明里写的快捷键都有效', async (p) => {
+    for (const [keys, want] of [['Control+Alt+2', '## 字\n'], ['Control+Alt+0', '字\n'], ['Control+Shift+7', '1. 字\n'], ['Control+Shift+7', '字\n'], ['Control+Shift+8', '- 字\n'], ['Control+Shift+8', '字\n'], ['Control+Shift+9', '- [ ] 字\n']]) {
+      if (want === '## 字\n') await T(p, '字')
+      await K(p, keys); eq([keys, await source(p)], [keys, want])
+    }
+    await p.click('#theme'); await p.click('#help'); eq(await p.locator('#guide kbd').count() > 20, true); await K(p, 'Escape')
+    await K(p, 'Control+/'); eq(await p.locator('#raw').isVisible(), true)
+  })
+  test('粘贴的多行文字，存下来还是多行', async (p) => {
+    await give(p, 'paste', { 'text/plain': '第一行\n第二行' }); eq(await source(p), '第一行  \n第二行\n')
+  })
+
+  const chosen = tests.filter(([name]) => name.includes(only))
+  const queue = [...chosen]
   await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await runOne(queue.shift()) }))
   const real = errors.filter((e) => !/ERR_FILE_NOT_FOUND|example\.com/.test(e))
   if (real.length) { failed++; console.log('✗ 页面报错:', [...new Set(real)]) }
-  console.log(`界面测试：${tests.length - failed}/${tests.length} 通过`)
+  console.log(`界面测试：${chosen.length - failed}/${chosen.length} 通过`)
   return failed
 }

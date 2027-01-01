@@ -45,8 +45,22 @@ const IMG = /^<img(?:\s+(?:src|alt|title|width)="[^"]*")+\s*\/?>/i
 md.renderer.rules.html_inline = (tokens, i) => {
   const src = tokens[i].content
   if (/^<br\s*\/?>$/i.test(src)) return '<br>'
+  if (tokens[i].meta?.mark) return src
   return IMG.test(src) ? src : rawInline(src)
 }
+
+// Bold, italic and struck text written as tags is the same thing as its Markdown form.
+md.core.ruler.push('tags', ({ tokens }) => {
+  for (const { children } of tokens) {
+    const open = []
+    for (const t of children ?? []) {
+      const [, end, name] = (t.type === 'html_inline' && t.content.match(/^<(\/?)(strong|em|del|s|b|i)>$/i)) || []
+      if (!name) continue
+      if (!end) open.push([name.toLowerCase(), t])
+      else if (open.at(-1)?.[0] === name.toLowerCase()) open.pop()[1].meta = t.meta = { mark: true }
+    }
+  }
+})
 
 const TOGGLE_TAG = /(<details(?:\s[^>]*)?>|<\/details\s*>|<summary(?:\s[^>]*)?>[\s\S]*?<\/summary\s*>)/i
 md.renderer.rules.html_block = (tokens, i) => {
@@ -104,6 +118,10 @@ export function toHTML(source) {
         li.dataset.type = 'taskItem'
         li.dataset.checked = String(text.data.match(TASK)[1] !== ' ')
         text.data = text.data.replace(TASK, '')
+        // The editor takes a task's text from the first <div> in it, which must not be one inside a toggle.
+        const body = doc.createElement('div')
+        body.append(...li.childNodes)
+        li.append(body)
       }
       lists.at(-1).el.append(li)
     }
@@ -121,7 +139,6 @@ export function splitFrontMatter(text) {
 /* ---------- Editor document → Markdown ---------- */
 
 const PUNCT = /[\p{S}\p{P}]/u
-const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef\u2018-\u201d\u2026\u2014]/u
 
 function patch(text, markup, from, to, insert) {
   const off = insert.length - (to - from)
@@ -132,36 +149,32 @@ function patch(text, markup, from, to, insert) {
   return text.slice(0, from) + insert + text.slice(to)
 }
 
-// Adapted from prosemirror-markdown (MIT). The original pads `**“你好”**世界` with a
-// space so strict parsers accept it; here Chinese text is never given stray spaces.
-function placeMarks({ text, markup }) {
+const escaped = (text, i) => text.slice(0, i).match(/\\*$/)[0].length % 2 === 1
+
+// Moves spaces out of emphasis: `**粗 **字` is not bold, `**粗** 字` is. Adapted from prosemirror-markdown (MIT).
+function placeMarks(inline) {
+  let { text } = inline
+  const { markup } = inline
+  const space = (c) => /\s/.test(c)
   for (let i = 0; i < markup.length; ) {
     let { from, to, open, expel } = markup[i++]
-    if (!expel) {
-      if (open && text[from] === '[' && text[from - 1] === '!' && text[from - 2] !== '\\')
-        text = patch(text, markup, from - 1, from - 1, '\\')
-      continue
-    }
+    if (!expel) continue
     while (i < markup.length && markup[i].from === to && markup[i].expel && markup[i].open === open)
       to = markup[i++].to
-    const before = from ? text[from - 1] : ' '
-    const after = to === text.length ? ' ' : text[to]
-    const space = (c) => /\s/.test(c)
-    const cjk = CJK.test(before) || CJK.test(after)
-    if (open && (space(after) || (PUNCT.test(after) && !space(before) && !PUNCT.test(before) && !cjk))) {
+    if (open && to < text.length && space(text[to])) {
       for (let j = i; j < markup.length && markup[j].from === to; j++) to = markup[j].to
       let end = to
       while (end < text.length && space(text[end])) end++
       const gap = text.slice(to, end)
-      if (gap) text = patch(text, markup, to, end, '')
-      text = patch(text, markup, from, from, gap || ' ')
-    } else if (!open && (space(before) || (PUNCT.test(before) && !space(after) && !PUNCT.test(after) && !cjk))) {
+      text = patch(text, markup, to, end, '')
+      text = patch(text, markup, from, from, gap)
+    } else if (!open && from && space(text[from - 1])) {
       for (let j = i - 1; j > 0 && markup[j - 1].to === from; j--) from = markup[j - 1].from
       let start = from
       while (start > 0 && space(text[start - 1])) start--
       const gap = text.slice(start, from)
-      text = patch(text, markup, to, to, gap || ' ')
-      if (gap) text = patch(text, markup, start, from, '')
+      text = patch(text, markup, to, to, gap)
+      text = patch(text, markup, start, from, '')
     }
   }
   // Marks left with nothing inside are dropped.
@@ -174,6 +187,48 @@ function placeMarks({ text, markup }) {
       return placeMarks({ text: patch(text, markup, start, end, ''), markup })
     }
   }
+  for (const m of markup)
+    if (m.open && text[m.from] === '[' && text[m.from - 1] === '!' && !escaped(text, m.from - 1)) text = patch(text, markup, m.from - 1, m.from - 1, '\\')
+  return spellOut(text, markup)
+}
+
+// `说**“好。”**然后` is bold here, but GitHub and other strict readers show the stars: they only
+// see emphasis where the characters on both sides allow it. Those few places use tags, which all of them read.
+const TAG = { '**': 'strong', '*': 'em', '~~': 'del' }
+const PUNCT_OLD = /[!-/:-@[-`{-~\p{P}]/u // before CommonMark 0.31 symbols such as 😀 and ＋ did not count
+const PUNCT_MARKED = /(?!~)[\p{S}\p{P}]/u // and some programs leave out ~
+function spellOut(text, markup) {
+  const pairs = []
+  const waiting = []
+  for (const m of markup) {
+    m.word = text.slice(m.from, m.to)
+    if (!TAG[m.word]) continue
+    if (m.open) waiting.push(m)
+    else pairs.push([waiting.splice(waiting.findLastIndex((w) => w.word === m.word), 1)[0], m])
+  }
+  const reads = (m) => {
+    const c = text[m.from]
+    let [s, e] = [m.from, m.to]
+    while (text[s - 1] === c && !escaped(text, s - 1)) s--
+    while (text[e] === c) e++
+    // One run of stars may not both close and open.
+    if (markup.some((o) => TAG[o.word] && !o.tag && o.from >= s && o.to <= e && o.open !== m.open)) return false
+    const before = [...text.slice(Math.max(0, s - 2), s)].pop() ?? ' '
+    const after = [...text.slice(e, e + 2)][0] ?? ' '
+    const [inside, outside] = m.open ? [after, before] : [before, after]
+    return [PUNCT, PUNCT_OLD, PUNCT_MARKED].every((p) => !/\s/.test(inside) && (!p.test(inside) || /\s/.test(outside) || p.test(outside)))
+  }
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i]
+    if (pair[0].tag || pair.every(reads)) continue
+    for (const m of pair) {
+      const { from, to } = m
+      const tag = `<${m.open ? '' : '/'}${TAG[m.word]}>`
+      text = patch(text, markup, from, to, tag)
+      Object.assign(m, { from, to: from + tag.length, tag })
+    }
+    i = -1 // its neighbours now stand next to a tag
+  }
   return text
 }
 
@@ -181,14 +236,21 @@ class State extends MarkdownSerializerState {
   endInline() {
     const inline = this.inlineContext
     this.inlineContext = null
-    this.text(placeMarks(inline), false)
+    // Spaces at either end of a line mean nothing, except two before a break, which ask for it.
+    const text = placeMarks(inline).replace(/[ \t]*([\n\u2028])[ \t]*/g, '$1').replace(/^[ \t]+|[ \t\n\u2028]+$/g, '')
+    this.text(text.replace(/\u2028/g, '  \n'), false)
+  }
+  text(text, escape = true) {
+    // Inside a table `|` ends the cell, even in code.
+    super.text(!escape && this.inTable && this.inlineContext ? text.replace(/\|/g, '\\|') : text, escape)
   }
   esc(str, startOfLine = false) {
-    let out = super.esc(str, startOfLine)
+    const one = str.replace(/[ \t]+/g, ' ')
+    let out = super.esc(startOfLine ? one.replace(/^ /, '') : one, startOfLine)
       .replace(/<(?=[a-zA-Z/!?])/g, '\\<')
       .replace(/&(?=#?\w+;)/g, '\\&')
       .replace(/\$/g, '\\$')
-    if (startOfLine) out = out.replace(/^(\s*)(=+\s*)$/, '$1\\$2').replace(/^(\s*\d+)\)(\s|$)/, '$1\\)$2')
+    if (startOfLine) out = out.replace(/^(\s*)(=+\s*)$/, '$1\\$2').replace(/^(\s*\d+)([.)])(\s|$)/, '$1\\$2$3').replace(/^\+$/, '\\+')
     if (this.inTable) out = out.replace(/\|/g, '\\|')
     return out
   }
@@ -196,7 +258,7 @@ class State extends MarkdownSerializerState {
 
 const ticks = (s) => '`'.repeat(Math.max(0, ...(s.match(/`+/g) ?? []).map((r) => r.length)) + 1)
 const fenceFor = (s) => '`'.repeat(Math.max(3, ...(s.match(/`{3,}/g) ?? []).map((r) => r.length + 1)))
-const url = (s) => (/[\s<>]/.test(s) ? `<${s.replace(/[<>\n]/g, encodeURIComponent)}>` : s.replace(/[()]/g, '\\$&'))
+const url = (s) => s.replace(/[\s<>|]/g, encodeURIComponent).replace(/[()]/g, '\\$&')
 const title = (s) => (s ? ` "${s.replace(/"/g, '\\"')}"` : '')
 
 function isBareUrl(mark, parent, index) {
@@ -213,14 +275,14 @@ const HTML_TAG = { bold: 'strong', italic: 'em', strike: 's', code: 'code' }
 function inlineHTML(node) {
   let out = ''
   node.forEach((child) => {
-    let s = escapeHtml(child.text ?? '')
+    let s = escapeHtml(child.text ?? '').replace(/[ \t]+/g, ' ')
     for (const mark of [...child.marks].reverse()) {
       if (mark.type.name === 'link') s = `<a href="${escapeHtml(mark.attrs.href)}">${s}</a>`
       else if (HTML_TAG[mark.type.name]) s = `<${HTML_TAG[mark.type.name]}>${s}</${HTML_TAG[mark.type.name]}>`
     }
     out += s
   })
-  return out
+  return out.replace(/^((?:<[^/][^>]*>)*)\s+/, '$1').replace(/\s+((?:<\/\w+>)*)$/, '$1')
 }
 
 const verbatim = (state, node, text) => {
@@ -228,17 +290,31 @@ const verbatim = (state, node, text) => {
   state.closeBlock(node)
 }
 
+// HTML such as a toggle only ends at a blank line.
+const afterHTML = (state) => /^(details|rawBlock)$/.test(state.closed?.type.name) && state.flushClose(2)
+
+// Two lists with dashes, one under the other, are a single list to every reader.
+function dashes(state, node) {
+  afterHTML(state)
+  if (/^(bullet|task)List$/.test(state.closed?.type.name)) state.flushClose(1)
+  state.renderList(node, '  ', () => '- ')
+}
+
 const nodes = {
   paragraph(state, node, parent) {
     // Blank lines have no Markdown form, but an empty list item still needs its bullet.
-    if (!node.childCount && !/Item$/.test(parent.type.name)) return
-    if (!node.childCount) state.write()
-    state.renderInline(node)
+    const empty = !node.content.content.some((n) => (n.isText ? /\S/.test(n.text) : n.type.name !== 'hardBreak'))
+    if (empty && !/Item$/.test(parent.type.name)) return
+    if (empty) state.write()
+    else state.renderInline(node)
     state.closeBlock(node)
   },
   heading(state, node) {
     state.write('#'.repeat(node.attrs.level) + ' ')
+    const start = state.out.length
     state.renderInline(node, false)
+    // A `#` at the very end would be read as part of the heading mark.
+    state.out = state.out.slice(0, start) + state.out.slice(start).replace(/(^|\s)(#+)$/, '$1\\$2')
     state.closeBlock(node)
   },
   blockquote(state, node) {
@@ -249,12 +325,25 @@ const nodes = {
     verbatim(state, node, `${fence}${node.attrs.language ?? ''}\n${node.textContent}\n${fence}`)
   },
   horizontalRule: (state, node) => verbatim(state, node, '---'),
-  bulletList: (state, node) => state.renderList(node, '  ', () => '- '),
-  taskList: (state, node) => state.renderList(node, '  ', () => '- '),
+  bulletList: dashes,
+  taskList: dashes,
   orderedList(state, node) {
+    // Each item is indented by its own number, so a tenth item changes nothing in the first nine.
     const start = node.attrs.start ?? 1
-    const width = String(start + node.childCount - 1).length
-    state.renderList(node, ' '.repeat(width + 2), (i) => `${start + i}. `.padEnd(width + 2))
+    // Only a list that starts at 1 may follow a line of text directly.
+    afterHTML(state)
+    const last = state.closed
+    if (last?.type === node.type && last.attrs.start + last.childCount === start) state.flushClose(1)
+    else if (start !== 1 && last) state.flushClose(2)
+    const { wrapBlock } = state
+    state.wrapBlock = (_, first, ...rest) => {
+      delete state.wrapBlock
+      wrapBlock.call(state, ' '.repeat(first.length), first, ...rest)
+      state.wrapBlock = own
+    }
+    const own = state.wrapBlock
+    state.renderList(node, '', (i) => `${start + i}. `)
+    delete state.wrapBlock
   },
   listItem: (state, node) => state.renderContent(node),
   taskItem(state, node) {
@@ -304,7 +393,7 @@ const nodes = {
     if (width) {
       const parts = { src, alt: alt ?? '', title: t, width }
       const list = Object.entries(parts).filter(([, v]) => v != null).map(([k, v]) => ` ${k}="${escapeHtml(String(v))}"`)
-      return state.write(`<img${list.join('')}>`)
+      return state.write(`<img${list.join('')}>`.replace(/\|/g, '&#124;'))
     }
     state.write(`![${state.esc(node.attrs.alt ?? '')}](${url(node.attrs.src ?? '')}${title(node.attrs.title)})`)
   },
@@ -312,7 +401,7 @@ const nodes = {
     if (state.inTable) return state.write('<br>')
     if (parent.type.name === 'heading') return state.write(' ')
     for (let i = index + 1; i < parent.childCount; i++)
-      if (parent.child(i).type !== node.type) return state.write(node.attrs.soft ? '\n' : '\\\n')
+      if (parent.child(i).type !== node.type) return state.write(node.attrs.soft ? '\n' : '\u2028')
   },
   text(state, node, parent, index) {
     if (state.inAutolink) return state.text(node.text, false)
@@ -344,6 +433,7 @@ const marks = {
       return auto ? '>' : `](${url(mark.attrs.href)}${title(mark.attrs.title)})`
     },
     mixable: true,
+    expelEnclosingWhitespace: true,
   },
 }
 
