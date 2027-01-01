@@ -40,4 +40,4 @@ The website is in `docs/`, published with GitHub Pages.
 
 The code is under the MIT license. The built-in fonts (Source Han Serif, LXGW WenKai, Newsreader, Literata, Playfair, Geist, Instrument Sans) are under the SIL Open Font License 1.1; the full texts are in `src/fonts/`.
 
-By the same author: [Lens](https://jacknnnbauer.github.io/lens/), [Isle](https://jacknnnbauer.github.io/isle/)
+I also made: [Lens](https://jacknnnbauer.github.io/lens/), [Isle](https://jacknnnbauer.github.io/isle/)

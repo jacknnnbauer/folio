@@ -40,4 +40,4 @@ npm test        # 需要能 require 到的 Playwright 和 Chromium
 
 代码以 MIT 许可开源。内置字体（思源宋体、霞鹜文楷、Newsreader、Literata、Playfair、Geist、Instrument Sans）使用 SIL Open Font License 1.1，许可全文在 `src/fonts/`。
 
-同一作者的作品：[词镜 Lens](https://jacknnnbauer.github.io/lens/)、[声屿 Isle](https://jacknnnbauer.github.io/isle/)
+我还做了：[词镜 Lens](https://jacknnnbauer.github.io/lens/)、[声屿 Isle](https://jacknnnbauer.github.io/isle/)
