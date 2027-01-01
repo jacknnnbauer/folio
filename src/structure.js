@@ -17,6 +17,14 @@ const inside = ($pos, name) => {
   return 0
 }
 
+/** Where the cursor is in the table around it, if there is one. */
+export function tableAround($pos) {
+  const d = inside($pos, 'table')
+  if (!d || $pos.depth < d + 2) return null
+  const node = $pos.node(d)
+  return { node, start: $pos.start(d), row: $pos.index(d), column: $pos.index(d + 1), rows: node.childCount, columns: node.firstChild.childCount }
+}
+
 /** Moves a block to another place and keeps the cursor on the same letter. */
 function relocate(view, tr, from, node, to, prepare) {
   const { anchor, head } = view.state.selection
@@ -122,13 +130,40 @@ export const Structure = Extension.create({
   addStorage: () => ({ leaving: false }),
   addCommands() {
     return {
-      alignColumn: (align) => ({ state, tr, dispatch }) => {
+      goCell: (down, across) => ({ tr }) => {
+        const t = tableAround(tr.selection.$from)
+        if (!t) return false
+        const cell = t.start + TableMap.get(t.node).positionAt(t.row + down, t.column + across, t.node)
+        tr.setSelection(TextSelection.create(tr.doc, cell + 2)).scrollIntoView()
+        return true
+      },
+      // Whatever row comes out on top is the heading now, as it will be in the Markdown.
+      removeRow: () => ({ tr, commands, state }) => {
+        if (!commands.deleteRow()) return false
+        const t = tableAround(tr.selection.$from)
+        let at = t ? t.start + 1 : 0
+        t?.node.firstChild.forEach((cell) => {
+          if (cell.type.name !== 'tableHeader') tr.setNodeMarkup(at, state.schema.nodes.tableHeader, cell.attrs)
+          at += cell.nodeSize
+        })
+        return true
+      },
+      foldAll: (open) => ({ tr }) => {
+        tr.doc.descendants((node, pos) => {
+          if (node.type.name === 'details' && node.attrs.open !== open) tr.setNodeAttribute(pos, 'open', open)
+          return !node.isTextblock
+        })
+        tr.scrollIntoView()
+        return true
+      },
+      // Asked for twice, an alignment is taken off again, unless `keep`.
+      alignColumn: (align, keep) => ({ state, tr, dispatch }) => {
         const { $from } = state.selection
         const d = inside($from, 'table')
         if (!d) return false
         const column = $from.index(d + 1)
         const now = $from.node(d).firstChild.child(column).attrs.align
-        const value = now === align ? null : align
+        const value = now === align && !keep ? null : align
         if (dispatch)
           $from.node(d).forEach((row, offset, r) => {
             let at = $from.start(d) + offset + 1

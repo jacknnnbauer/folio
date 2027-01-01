@@ -415,6 +415,7 @@ export async function run(browser, only = process.env.ONLY ?? '') {
     // Undo still reaches back to before the switch.
     await p.click('.ProseMirror summary'); await K(p, 'Control+z'); eq(await p.locator('.ProseMirror summary').count(), 0); await K(p, 'Control+Shift+z'); eq(await p.locator('.ProseMirror summary').count(), 1)
     await p.click('.ProseMirror summary'); await K(p, 'Enter'); await T(p, '/num'); await p.waitForSelector('.slash button'); eq(await slash(p), ['Numbered list']); for (const _ of '/num') await K(p, 'Backspace')
+    await T(p, '/go '); await p.waitForTimeout(80); eq(await left(), []); for (const _ of '/go ') await K(p, 'Backspace')
     await p.waitForTimeout(500); await p.reload(); await p.waitForSelector('body[data-ready]'); eq(await left(), []); eq(await source(p), 'words\n')
     await p.click('#new'); await p.click('#ask >> text=Don’t save'); await p.waitForFunction(() => document.querySelector('.ProseMirror').innerText.trim() === '')
     await p.click('#theme'); await p.click('#languages >> text=中文'); eq(await p.locator('#save').innerText(), '保存')
@@ -436,6 +437,59 @@ export async function run(browser, only = process.env.ONLY ?? '') {
   })
   test('粘贴的多行文字，存下来还是多行', async (p) => {
     await give(p, 'paste', { 'text/plain': '第一行\n第二行' }); eq(await source(p), '第一行  \n第二行\n')
+  })
+
+  const grid = '| 日 | 路线 |\n| --- | --- |\n| 1 | 北 |\n| 2 | 南 |\n'
+  const at = (p) => p.evaluate(() => getSelection().anchorNode.parentElement.closest('p,summary,h1,h2,h3')?.innerText.trim())
+  const write = async (p, text) => { await p.click('#source'); await p.fill('#raw', text); await p.click('#source'); await p.waitForTimeout(100) }
+  const cmd = async (p, s, first) => { await T(p, s); await p.waitForTimeout(80); eq((await slash(p))[0], first); await K(p, 'Enter'); await p.waitForTimeout(80) }
+  test('表格里打 / 改表格，光标跟到新格子', async (p) => {
+    await write(p, grid); await p.click('.ProseMirror td >> text=北')
+    await K(p, 'End'); await T(p, '/'); await p.waitForTimeout(80); eq((await slash(p)).length, 11); eq(await p.locator('.slash [aria-selected=true]').count(), 0)
+    await K(p, 'ArrowDown', 'Enter'); await T(p, '新'); eq(await source(p), '| 日 | 路线 |\n| --- | --- |\n| 1 | 北 |\n|  | 新 |\n| 2 | 南 |\n')
+    await p.click('.ProseMirror td >> text=新'); await K(p, 'End'); await cmd(p, '/删行', '删行'); eq(await source(p), grid)
+    await p.click('.ProseMirror td >> text=北'); await K(p, 'End'); await cmd(p, '/smjh', '上面加行'); await T(p, '上'); eq((await source(p)).split('\n')[2], '|  | 上 |'); await K(p, 'Control+z', 'Control+z', 'Control+z')
+    await write(p, grid); await p.click('.ProseMirror td >> text=北'); await K(p, 'End'); await cmd(p, '/居中', '居中'); await cmd(p, '/居中', '居中'); eq((await source(p)).split('\n')[1], '| --- | :---: |')
+    await p.click('.ProseMirror td >> text=北'); await K(p, 'End'); await cmd(p, '/左边加列', '左边加列'); await T(p, '中'); eq((await source(p)).split('\n')[2], '| 1 | 中 | 北 |')
+    await p.click('.ProseMirror td >> text=中'); await K(p, 'End'); await cmd(p, '/删列', '删列'); eq((await source(p)).split('\n')[2], '| 1 | 北 |')
+    await p.click('.ProseMirror td >> text=北'); await K(p, 'End'); await cmd(p, '/删表', '删表'); eq(await source(p), '')
+  })
+  test('格子里单写一个 / 表示无，回车和 Tab 照常换格', async (p) => {
+    await write(p, grid); await p.click('.ProseMirror td >> text=1'); await K(p, 'End', 'Backspace'); await T(p, '/'); await p.waitForTimeout(80); await K(p, 'Tab'); eq(await at(p), '北')
+    await K(p, 'End', 'Backspace'); await T(p, '/'); await p.waitForTimeout(80); await K(p, 'Enter'); eq(await at(p), '南')
+    eq(await source(p), grid.replace('| 1 | 北 |', '| / | / |'))
+  })
+  test('表头那行：不能在上面加行；删掉后下一行变表头', async (p) => {
+    await write(p, grid); await p.click('.ProseMirror th >> text=路线'); await K(p, 'End'); await T(p, '/加行'); await p.waitForTimeout(80); eq(await slash(p), ['下面加行']); for (const _ of '/加行') await K(p, 'Backspace')
+    await cmd(p, '/删行', '删行'); eq(await p.locator('.ProseMirror th').allInnerTexts(), ['1', '北']); eq(await source(p), '| 1 | 北 |\n| --- | --- |\n| 2 | 南 |\n')
+    await p.click('.ProseMirror td >> text=南'); await K(p, 'End'); await cmd(p, '/删行', '删行'); await T(p, '/删'); await p.waitForTimeout(80); eq(await slash(p), ['删列', '删表'])
+  })
+  const book = '## 第一部\n\n<details>\n<summary>第一章 搬家</summary>\n\n甲\n\n<details>\n<summary>枣树</summary>\n\n乙\n\n</details>\n\n</details>\n\n<details>\n<summary>第二章 那年 Summer</summary>\n\n丙\n\n</details>\n\n尾\n'
+  const opened = (p) => p.evaluate(() => [...document.querySelectorAll('.ProseMirror [data-type=details]')].filter((d) => d.classList.contains('is-open')).length)
+  test('全部收起、全部展开，在标题里也能用', async (p) => {
+    await T(p, '/全部'); await p.waitForTimeout(80); eq(await slash(p), []); await write(p, book)
+    await p.click('.ProseMirror > p >> text=尾'); await K(p, 'End', 'Enter'); await cmd(p, '/全部展开', '全部展开'); eq(await opened(p), 3); await T(p, '完'); eq((await source(p)).endsWith('尾\n\n完\n'), true)
+    await p.click('.ProseMirror p >> text=乙'); await K(p, 'End'); await cmd(p, '/qbsq', '全部收起'); eq([await opened(p), await at(p)], [0, '第一章 搬家']); eq(await source(p), book + '\n完\n')
+    await p.click('.ProseMirror summary >> text=第二章'); await K(p, 'End'); await cmd(p, ' /全部展开', '全部展开'); eq([await opened(p), await at(p)], [3, '第二章 那年 Summer'])
+    await T(p, '或/'); await p.waitForTimeout(80); eq(await slash(p), [])
+  })
+  test('跳到标题：列出、筛选、展开外层', async (p) => {
+    await write(p, book); await p.click('.ProseMirror > p >> text=尾'); await K(p, 'End'); await cmd(p, '/跳', '跳到')
+    eq(await slash(p), ['第一部', '第一章 搬家', '枣树', '第二章 那年 Summer']); await T(p, '枣'); await p.waitForTimeout(80); eq(await slash(p), ['枣树']); await K(p, 'Enter'); await p.waitForTimeout(80)
+    eq([await at(p), await opened(p)], ['枣树', 1]); await K(p, 'End'); await cmd(p, '/td 年 sum', '第二章 那年 Summer'); await T(p, '！')
+    eq(await source(p), book.replace('Summer', 'Summer！').replace('<details>', '<details open>'))
+  })
+  test('跳到很远的标题，会滚过去；上百个标题也快', async (p) => {
+    await write(p, Array.from({ length: 400 }, (_, i) => `## 第${i}节\n\n${'字'.repeat(200)}`).join('\n\n')); await p.click('.ProseMirror p'); await K(p, 'End')
+    await cmd(p, '/跳到第333', '第333节'); eq(await at(p), '第333节'); const y = await p.evaluate(() => getSelection().anchorNode.parentElement.getBoundingClientRect().top); eq(y > 60 && y < 500, true)
+    await K(p, 'End'); await cmd(p, '/跳到', '第0节')
+  })
+  test('Ctrl+K 加链接、改链接、取消，接着打字不会盖掉', async (p) => {
+    await T(p, '看这里'); await K(p, 'Shift+ArrowLeft', 'Shift+ArrowLeft', 'Control+k'); eq(await p.evaluate(() => document.activeElement.id), 'href'); await T(p, 'example.com'); await K(p, 'Enter'); await T(p, '好')
+    eq(await source(p), '看[这里](https://example.com)好\n')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); eq(await p.inputValue('#href'), 'https://example.com'); await K(p, 'Escape'); await T(p, '儿'); eq(await source(p), '看[这儿里](https://example.com)好\n')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Home', 'ArrowRight', 'ArrowRight', 'Control+k'); await K(p, 'Backspace', 'Enter'); eq(await source(p), '看这儿里好\n')
+    await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'End', 'Control+k'); eq(await p.locator('#toast').innerText(), '先选中文字，再加链接。')
   })
 
   const chosen = tests.filter(([name]) => name.includes(only))

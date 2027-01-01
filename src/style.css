@@ -56,6 +56,9 @@ button { background: none; border: 0; cursor: pointer; }
 .slash button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 6px 10px; border-radius: 6px; text-align: left; }
 .slash button[aria-selected="true"] { background: var(--tint); }
 .slash kbd { font: 12px var(--mono); color: var(--soft); }
+.slash.jump { width: 320px; }
+.slash span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slash button { gap: 12px; }
 
 #themes { inset: auto; margin: 0; padding: 5px; color: var(--ink); }
 #themes:popover-open { display: grid; grid-template-columns: 150px 156px; }

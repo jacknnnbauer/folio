@@ -7,12 +7,13 @@ export const EN = {
   // writing
   折叠标题: 'Toggle title', '写点什么，或输入 / 插入内容': 'Write something, or type / to insert',
   一级标题: 'Heading 1', 二级标题: 'Heading 2', 三级标题: 'Heading 3', 四级标题: 'Heading 4', 五级标题: 'Heading 5', 六级标题: 'Heading 6',
-  折叠块: 'Toggle', 待办: 'To-do', 无序列表: 'Bulleted list', 有序列表: 'Numbered list', 引用: 'Quote', 代码块: 'Code block', 表格: 'Table', 图片: 'Picture', 分割线: 'Divider',
+  折叠块: 'Toggle', 待办: 'To-do', 无序列表: 'Bulleted list', 有序列表: 'Numbered list', 引用: 'Quote', 代码块: 'Code block', 表格: 'Table', 图片: 'Picture', 分割线: 'Divider', 跳到: 'Go to',
+  下面加行: 'Add row below', 上面加行: 'Add row above', 右边加列: 'Add column right', 左边加列: 'Add column left', 左对齐: 'Align left', 居中: 'Align center', 右对齐: 'Align right',
   插入: 'Insert', 收起: 'Collapse', 展开: 'Expand', '待办：{text}': 'To-do: {text}', 空: 'empty', '按原样保留，可在源码里修改': 'Kept as written. Edit it in Source.',
   // toolbars
   文字样式: 'Text style', 加粗: 'Bold', '加粗 Ctrl+B': 'Bold Ctrl+B', 粗: 'B', 斜体: 'Italic', '斜体 Ctrl+I': 'Italic Ctrl+I', 斜: 'I',
   删除线: 'Strikethrough', '删除线 Ctrl+Shift+S': 'Strikethrough Ctrl+Shift+S', 删: 'S', 行内代码: 'Inline code', '行内代码 Ctrl+E': 'Inline code Ctrl+E', 码: 'Code',
-  链接: 'Link', 链: 'Link', 链接地址: 'Link address', '粘贴链接，留空则取消链接': 'Paste a link, or clear to remove it', 确定: 'Apply',
+  链接: 'Link', '链接 Ctrl+K': 'Link Ctrl+K', 链: 'Link', 链接地址: 'Link address', '粘贴链接，留空则取消链接': 'Paste a link, or clear to remove it', 确定: 'Apply',
   加行: 'Add row', 加列: 'Add column', 删行: 'Delete row', 删列: 'Delete column', 左: 'Left', 中: 'Center', 右: 'Right', 删表: 'Delete table',
   小: 'Small', '图片/中': 'Medium', 原大: 'Full size', 删图: 'Delete',
   // settings
@@ -23,7 +24,7 @@ export const EN = {
   '先选中文字，再加链接。': 'Select some text first, then add a link.',
   // export
   关闭: 'Close', 格式: 'Format', '打印、归档、发给别人': 'To print, file or send', '单个网页，浏览器直接打开，折叠块还能点开': 'One web page. Toggles still open and close.',
-  '原稿的副本，任何编辑器都能改': 'A copy of the source, for any editor', '导出/折叠块': 'Toggles', 全部展开: 'All open', 和现在一样: 'As they are', 全部收起: 'All closed',
+  '原稿的副本，任何编辑器都能改': 'A copy of the source, for any editor', '导出/折叠块': 'Toggles', 全部展开: 'Expand all', 和现在一样: 'As they are', 全部收起: 'Collapse all',
   标准: 'Standard', 大: 'Large', 主题: 'Theme', 纸张: 'Paper size', 'A4 横向': 'A4 landscape', 页码: 'Page numbers', 页眉写文件名: 'File name at the top',
   '内嵌字体，在哪里打开都一样（文件会大几 MB）': 'Include the fonts, so it looks the same anywhere (adds a few MB)',
   '把图片嵌进文件，单独发给别人也能看到': 'Put the pictures inside the file, so it can be sent on its own',

@@ -15,6 +15,7 @@
 - **Pictures**: paste, drag in, or `/picture`. Saving puts them in an `assets` folder beside the document, or inside it.
 - **Tables**: paste from Excel, press Enter for the next row, align by column.
 - **Export** to PDF, HTML and Markdown.
+- **Keyboard first**: `/go` and a space jumps to any title, `/collapse` and `/expand` fold or open every toggle, `/` in a table adds, deletes and aligns, and `Ctrl+K` adds a link.
 - **Portable Markdown**: the same content is always written the same way and means the same on GitHub and elsewhere. Every test run checks 600 random documents against two other parsers.
 - **Text size**: hold `Ctrl` and turn the wheel, or use Settings.
 - **Interface** in English and Chinese. Editing buttons are hidden unless you turn them on in Settings; shortcuts and tips are under Settings → How to use.

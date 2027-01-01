@@ -592,27 +592,38 @@ $('marks').onclick = $('editbar').onclick = (e) => {
     return (ACTIVE[block]?.[0] === 'heading' && editor.isActive(...ACTIVE[block]) ? chain.setParagraph() : insert(block, chain)).run()
   }
   if (mark !== 'link') return editor.chain().focus().toggleMark(mark).run()
-  if (editor.state.selection.empty) {
-    if (!editor.isActive('link')) return toast(tr('先选中文字，再加链接。'))
-    editor.chain().focus().extendMarkRange('link').run()
-  }
+  askLink()
+}
+
+// Where the cursor goes back to, so that the next letter typed does not replace the linked words.
+let cursor = { after: 0, cancelled: null }
+function askLink() {
+  const { selection, doc } = editor.state
+  const { from, to, empty } = selection
+  if (editor.isActive('codeBlock') || selection.node) return
+  if (empty ? !editor.isActive('link') : !doc.textBetween(from, to).trim()) return toast(tr('先选中文字，再加链接。'))
+  cursor = { after: to, cancelled: empty ? to : null }
+  if (empty) editor.chain().focus().extendMarkRange('link').run()
+  // The toolbar waits a moment before it follows a new selection; the form in it is wanted now.
+  editor.view.dispatch(editor.state.tr.setMeta('marks', 'show'))
   linkForm(true)
   $('href').value = editor.getAttributes('link').href ?? ''
-  $('href').focus()
+  $('href').select()
 }
 $('linkform').onsubmit = (e) => {
   e.preventDefault()
   let href = $('href').value.trim()
   if (href && !/^([a-z][\w+.-]*:|[#/.])/i.test(href) && /^[^\s/]+\.[a-z]{2,}(\/|$)/i.test(href)) href = `https://${href}`
   const chain = editor.chain().focus().extendMarkRange('link')
-  if (href) chain.setLink({ href }).run()
-  else chain.unsetLink().run()
+  ;(href ? chain.setLink({ href }) : chain.unsetLink()).setTextSelection(cursor.after).unsetMark('link').run()
   linkForm(false)
+  editor.view.focus() // at once: the chain's own focus comes a frame later, and a letter typed before that would be lost
 }
 $('href').onkeydown = (e) => {
   if (e.key !== 'Escape') return
   linkForm(false)
-  editor.commands.focus()
+  editor.commands.focus(cursor.cancelled)
+  editor.view.focus()
 }
 $('tabletools').onclick = (e) => {
   const { table, align } = e.target.dataset
@@ -711,7 +722,7 @@ raw.oninput = () => {
 
 addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('dialog[open]')) return
-  const action = { s: saveFile, o: openFile, '/': toggleSource }[e.key.toLowerCase()]
+  const action = { s: saveFile, o: openFile, '/': toggleSource, k: !sourceMode && editor.view.hasFocus() && askLink }[e.key.toLowerCase()]
   if (!action) return
   e.preventDefault()
   action()
