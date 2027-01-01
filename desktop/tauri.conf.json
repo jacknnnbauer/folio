@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "文匣",
+  "version": "1.0.0",
+  "identifier": "io.github.jacknnnbauer.folio",
+  "build": { "frontendDist": "web" },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

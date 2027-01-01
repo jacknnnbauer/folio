@@ -72,13 +72,15 @@ function pageRules(name, { paper, numbers, header }) {
 }
 
 /** Wires up the export dialog and returns what opens it and what puts its theme names in the current language. */
-export function setupExport({ $, source, write, toast, remembered, pictures, setFor }) {
+export function setupExport({ $, source, write, toast, remembered, pictures, setFor, pdf }) {
   const dialog = $('exporter')
   const scope = document.createElement('style')
   scope.textContent = `@media print { ${printCss} }`
   const page = document.createElement('style')
   document.head.append(scope, page)
   let current
+  // The Windows app makes the PDF itself, so there is no print window to explain.
+  if (pdf) dialog.querySelector('.exnote[data-for="pdf"]').remove()
 
   const saved = (() => {
     try {
@@ -140,10 +142,12 @@ export function setupExport({ $, source, write, toast, remembered, pictures, set
     $('print').replaceChildren(body)
     // The browser offers the page title as the file name.
     document.title = name
-    addEventListener('afterprint', () => {
+    const done = () => {
       document.title = title
       $('print').replaceChildren()
-    }, { once: true })
+    }
+    if (pdf) return pdf().finally(done)
+    addEventListener('afterprint', done, { once: true })
     window.print()
   }
 
@@ -165,8 +169,13 @@ export function setupExport({ $, source, write, toast, remembered, pictures, set
     const name = $('exname').value.replace(/[\\/:*?"<>|]/g, '').trim() || current.name
     remembered.setItem('zheye-export', JSON.stringify(o))
     if (o.format === 'pdf') {
-      dialog.close()
-      return print(name, o)
+      if (!pdf) {
+        dialog.close()
+        return print(name, o)
+      }
+      const done = await write(`${name}.pdf`, () => print(name, o), 'application/pdf').catch(() => toast(tr('没能生成 PDF。')))
+      if (done) dialog.close()
+      return
     }
     const make = async () => {
       if (o.format === 'md') return o.embed && current.local ? current.front + toMarkdown(await withPictures(current.doc)) : current.text

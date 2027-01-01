@@ -1,0 +1,49 @@
+# Builds 文匣.exe on Windows and tries it there. The exe is in the run's artifacts.
+name: exe
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/**', 'docs/folio.html', '.github/workflows/exe.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: exe-${{ hashFiles('desktop/Cargo.lock') }}
+      - name: Build
+        shell: bash
+        working-directory: desktop
+        run: |
+          mkdir -p out
+          cargo test --locked
+          cargo build --release --locked --features custom-protocol
+          cp target/release/folio.exe out/文匣.exe
+          ls -l out
+      - uses: actions/cache/save@v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: desktop/out/*.exe }
+      - name: Try it
+        shell: bash
+        working-directory: desktop/test
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core
+          pip install -q pywinauto pillow
+          PYTHONUTF8=1 node windows.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: desktop/test/shots }

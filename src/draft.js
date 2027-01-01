@@ -8,6 +8,8 @@ const open = () =>
     r.onerror = () => fail(r.error)
   })
 let db
+// In the Windows app a file is known by its path; see desktop/src/bridge.js.
+const revive = window.desktop?.revive ?? ((handle) => handle)
 
 const run = async (mode, fn) => {
   db ??= open()
@@ -20,8 +22,9 @@ const run = async (mode, fn) => {
 }
 
 export const get = (key) => run('readonly', (s) => s.get(key))
+export const folders = async () => ((await get('folders').catch(() => null)) ?? []).map(revive)
 export const put = (key, value) => run('readwrite', (s) => s.put(value, key))
-export const load = () => run('readonly', (s) => s.get('current'))
+export const load = () => run('readonly', (s) => s.get('current')).then((d) => d && { ...d, handle: revive(d.handle) })
 export const store = (draft) => run('readwrite', (s) => s.put(draft, 'current'))
 
 const tryLock = () =>

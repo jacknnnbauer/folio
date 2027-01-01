@@ -43,6 +43,7 @@ const welcome = () => (english() ? welcomeEn : welcomeZh)
 
 // `text` is the Markdown as of the last load or conversion; `edited` says the editor has moved on from it.
 const file = { name: '', handle: null, saved: '', mtime: 0, eol: '\n', front: '', text: '', edited: false, doc: '' }
+const { desktop } = window // only in the Windows app
 let sourceMode = false
 let ownsDraft = false // until start() has read the previous draft
 
@@ -208,6 +209,7 @@ function changed() {
 const countOf = (plain) =>
   (plain.match(/\p{Script=Han}|[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu) ?? [])
     .reduce((n, w) => n + (/\p{Script=Han}/u.test(w) ? (w.match(/\p{Script=Han}/gu).length + (/[A-Za-z0-9]/.test(w) ? 1 : 0)) : 1), 0)
+let stored // the last time the draft was put away
 const isDirty = () => currentText() !== file.saved
 
 function refresh() {
@@ -226,7 +228,7 @@ function refresh() {
   if (ownsDraft) {
     const { name, handle, saved, mtime, eol, doc } = file
     const data = { text, name, saved, mtime, eol, doc }
-    draft.store({ ...data, handle }).catch(() => draft.store(data)).catch(() => (ownsDraft = false))
+    stored = draft.store({ ...data, handle }).catch(() => draft.store(data)).catch(() => (ownsDraft = false))
   }
   cost = performance.now() - began
 }
@@ -307,17 +309,18 @@ async function writeFile(handle) {
   const { text, bytes } = collectText()
   const out = await handle.createWritable()
   await out.write(bytes)
-  await out.close()
-  const { lastModified } = await handle.getFile()
+  // The Windows app says when it wrote. A browser does not, so the file is asked.
+  const written = await out.close()
+  const lastModified = typeof written === 'number' ? written : (await handle.getFile()).lastModified
   // Another document may have been opened while this one was on its way to the disk.
   if (mine === opened) Object.assign(file, { handle, name: handle.name, mtime: lastModified, saved: text })
 }
 
 /** Resolves true once the document is safely written. */
 async function saveFile() {
-  if (saving) return false
-  saving = true
-  try {
+  // A second Ctrl+S while the first is still writing: what was typed in between is saved too.
+  if (saving) return (await saving) && (!isDirty() || saveFile())
+  saving = (async () => {
     await autoWriting
     const done = await saveNow()
     if (done) {
@@ -326,8 +329,11 @@ async function saveFile() {
       refresh()
     }
     return done
+  })()
+  try {
+    return await saving
   } finally {
-    saving = false
+    saving = null
   }
 }
 async function saveNow() {
@@ -389,7 +395,7 @@ function download(name, text, type) {
 const canAutosave = !demo && !!window.showSaveFilePicker
 const autosaves = () => canAutosave && $('autosave').checked
 let opened = 0 // goes up with every document put on screen
-let saving = false
+let saving = null // the save that is going on
 let held = false // waiting for a Ctrl+S
 let autoTimer
 let autoWriting
@@ -522,7 +528,7 @@ async function choosePast(row) {
   $('pastview').scrollTop = 0
   const same = content.text === currentText()
   const more = version.count - seen.count
-  $('pastnote').textContent = tr(same ? '和现在一样' : more > 0 ? '比现在多 {n} 字' : more < 0 ? '比现在少 {n} 字' : '字数和现在一样', { n: Math.abs(more).toLocaleString() })
+  $('pastnote').textContent = tr(same ? '就是现在的内容' : more > 0 ? '比现在多 {n} 字' : more < 0 ? '比现在少 {n} 字' : '字数和现在一样', { n: Math.abs(more).toLocaleString() })
   $('pastgo').disabled = same
 }
 async function restorePast() {
@@ -875,6 +881,7 @@ const exporter = setupExport({
   remembered,
   pictures,
   setFor,
+  pdf: desktop?.pdf,
   source: () => {
     const text = currentText()
     const doc = currentDoc()
@@ -1026,8 +1033,33 @@ async function start() {
   } catch {
     toast(tr('这个浏览器不能自动暂存，关闭前请先保存。'))
   }
-  if (!mine) toast(tr('{{zh}}已在另一个窗口打开。这个窗口不会自动暂存，关闭前请先保存。'))
+  // In the app, closing such a window asks first.
+  if (!mine && !desktop) toast(tr('{{zh}}已在另一个窗口打开。这个窗口不会自动暂存，关闭前请先保存。'))
   load(previous ? { ...previous, pictures: restored ?? [] } : { text: mine ? welcome() : '' })
   document.body.dataset.ready = ''
+  const given = await desktop?.opened()
+  if (given) openGiven(given)
 }
+
+/* ---------- the Windows app ---------- */
+
+/** A file double-clicked in its folder. */
+async function openGiven(handle) {
+  // Already here, with words that are not in the file yet: those stay.
+  if (isDirty() && (await file.handle?.isSameEntry(handle))) return
+  if (!(await settle())) return
+  const blob = await handle.getFile().catch(() => null)
+  if (blob) await read(blob, handle)
+  else toast(tr('打不开“{name}”。', { name: handle.name }))
+}
+if (desktop)
+  desktop.onclose = async () => {
+    refresh()
+    autosave()
+    await autoWriting
+    if (!ownsDraft) return settle()
+    await stored
+    // Answered only when everything written before it is really kept.
+    await draft.load()
+  }
 start()

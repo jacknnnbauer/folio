@@ -1,2 +1,8 @@
 node_modules/
 /*.html
+desktop/target/
+desktop/web/
+desktop/gen/
+desktop/out/
+desktop/test/shots/
+desktop/test/node_modules/

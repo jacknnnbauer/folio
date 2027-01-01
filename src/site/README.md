@@ -37,6 +37,8 @@ npm run build   # 生成 {{zh}}.html 和 docs/{{slug}}.html
 npm test        # 需要能 require 到的 Playwright 和 Chromium
 ```
 
+Windows 版在 `desktop/`：一个 Rust（Tauri）小程序，窗口里是同一个网页，只是直接按路径读写文件。推送后由 GitHub Actions 在 Windows 上构建并试用，`文匣.exe` 在那次运行的 Artifacts 里。在 Windows 上也可以自己构建：在 `desktop/` 里运行 `cargo build --release --features custom-protocol`。
+
 官网在 `docs/`，用 GitHub Pages 发布。
 
 ## 许可

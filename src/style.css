@@ -209,6 +209,8 @@ dialog::backdrop { background: color-mix(in srgb, var(--paper) 65%, transparent)
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
 @media print {
+  /* A dark theme would make the margins of the paper black. */
+  :root { color-scheme: light !important; background: #fff; }
   body { display: block; background: #fff; }
   body > :not(#print) { display: none !important; }
   #print { display: block; --paper: #fff; print-color-adjust: exact; }

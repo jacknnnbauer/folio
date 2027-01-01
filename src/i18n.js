@@ -36,13 +36,15 @@ export const EN = {
   // earlier versions, and saving by itself
   历史版本: 'History', 范围: 'Scope', 这篇: 'This document', 所有文稿: 'All documents', 预览: 'Preview', 清空: 'Clear', 恢复这一份: 'Restore this one', 今天: 'Today', 昨天: 'Yesterday',
   '还没有历史版本。写作时每隔几分钟会留一份。': 'No versions yet. One is kept every few minutes as you write.', '这篇还没有历史版本。': 'No versions of this document yet.',
-  '比现在多 {n} 字': '{n} more words than now', '比现在少 {n} 字': '{n} fewer words than now', 字数和现在一样: 'The same number of words as now',
+  就是现在的内容: 'The same as now', '比现在多 {n} 字': '{n} more words than now', '比现在少 {n} 字': '{n} fewer words than now', 字数和现在一样: 'The same number of words as now',
   '已恢复。恢复前的内容也留在历史版本里。': 'Restored. What you had before is in the history too.',
   '清空所有文稿的历史版本？清空后找不回来。正在写的内容和存好的文件不受影响。': 'Clear the history of every document? It cannot be brought back. What you are writing and your saved files stay as they are.', 全部清空: 'Clear all',
   自动保存到文件: 'Save to the file automatically', '未保存，请按一次 Ctrl+S': 'Unsaved. Press Ctrl+S once',
   '按 Ctrl+S 存过一次后，停笔几秒就会自动写进文件。': 'Save once with Ctrl+S. From then on the file is written whenever you pause for a few seconds.',
   '“{name}”在别处被改过，自动保存先停下。按 Ctrl+S 再决定。': '“{name}” was changed somewhere else, so automatic saving has stopped. Press Ctrl+S to decide.',
   // questions and messages
+  '没能生成 PDF。': 'The PDF could not be made.',
+  '打不开“{name}”。': 'Could not open “{name}”.',
   不保存: 'Don’t save', 覆盖: 'Overwrite', 重新选: 'Choose again', 嵌进文稿: 'Put in the document', 存到文件夹: 'Save to folder',
   '“{name}”还没保存。': '“{name}” has unsaved changes.',
   '“{name}”在别处被改过。继续保存会覆盖那边的修改。': '“{name}” was changed somewhere else. Saving now overwrites those changes.',

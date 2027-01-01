@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -118,7 +119,7 @@ export async function run(browser, only = process.env.ONLY ?? '') {
   })
   test('标题中间回车拆开，开头回车在上面插入，可撤销', async (p) => {
     await zd(p); await T(p, '甲乙'); await K(p, 'ArrowLeft', 'Enter'); eq(await source(p), [box('甲'), box('乙') + '\n'].join('\n\n'))
-    await p.click('.ProseMirror summary >> nth=0'); await p.waitForTimeout(80); await K(p, 'Home'); await p.waitForTimeout(50); await K(p, 'Enter'); eq(await source(p), [box(''), box('甲'), box('乙') + '\n'].join('\n\n'))
+    await p.click('.ProseMirror summary >> nth=0'); await p.waitForTimeout(80); await K(p, 'Home'); await p.waitForTimeout(150); await K(p, 'Enter'); eq(await source(p), [box(''), box('甲'), box('乙') + '\n'].join('\n\n'))
     await K(p, 'Control+z'); eq(await source(p), [box('甲'), box('乙') + '\n'].join('\n\n'))
   })
   test('点三角展开空折叠块，光标进正文', async (p) => {
@@ -212,7 +213,9 @@ export async function run(browser, only = process.env.ONLY ?? '') {
   test('导出 PDF：打印的是文档而不是界面，折叠内容都在', async (p) => {
     await openNote(p); await p.click('#exporter [value=pdf]'); await p.click('#exgo')
     eq(await p.evaluate(() => [window.printed, document.title]), ['笔记', '笔记'])
+    await p.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
     await p.emulateMedia({ media: 'print' })
+    eq(await p.evaluate(() => { const s = getComputedStyle(document.documentElement); return [s.colorScheme, s.backgroundColor] }), ['light', 'rgb(255, 255, 255)'])
     eq(await p.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id)), ['print'])
     eq(await p.locator('#print >> text=藏').isVisible(), true)
     await p.evaluate(() => dispatchEvent(new Event('afterprint'))); eq(await p.evaluate(() => [document.querySelector('#print').childElementCount, document.title.includes('文匣')]), [0, true])
@@ -345,7 +348,7 @@ export async function run(browser, only = process.env.ONLY ?? '') {
     eq(await p.locator('#state').innerText(), '')
     await T(p, '二'); await p.waitForFunction(() => document.querySelector('#state').textContent === '未保存')
     await p.evaluate(() => { disk['读书笔记.md'] = { data: '别人改的', mtime: 99 } })
-    await K(p, 'Control+s'); await p.click('#ask button[value="取消"]'); eq(await p.evaluate(() => disk['读书笔记.md'].data), '别人改的')
+    await K(p, 'Control+s'); await p.click('#ask button[value="取消"]'); eq(await p.evaluate(() => disk['读书笔记.md'].data), '别人改的'); await p.waitForTimeout(80)
     await K(p, 'Control+s'); await p.click('#ask button[value="覆盖"]'); await p.waitForFunction(() => disk['读书笔记.md'].data === '# 读书笔记二\n')
   }, fakeDisk)
   test('只打开不改，存回去一字不差；改动保留 CRLF 和文件头', async (p) => {
@@ -566,6 +569,45 @@ export async function run(browser, only = process.env.ONLY ?? '') {
     eq(await source(p), before.replaceAll('甲', '子丑')); await p.click('.ProseMirror p'); await p.waitForTimeout(80); await K(p, 'Control+z'); eq(await source(p), before)
     await K(p, 'Control+h'); await p.fill('#findtext', '甲'); await p.fill('#replacement', ''); await p.click('#replaceall'); await K(p, 'Escape'); eq(/甲/.test(await source(p)), false)
   })
+
+  const app = [readFileSync(new URL('../desktop/src/bridge.js', import.meta.url), 'utf8'), () => {
+    // The window's name is the one thing a reload never loses.
+    const was = JSON.parse(window.name || '{}')
+    window.give = (path) => { was.given = path; window.name = JSON.stringify(was) }
+    const kept = (window.files = JSON.parse(was.files ?? '{"D:\\\\稿\\\\甲.md":["甲",1],"D:\\\\稿\\\\assets\\\\a.svg":["<svg xmlns=\\"http://www.w3.org/2000/svg\\" width=\\"7\\" height=\\"7\\"/>",1]}'))
+    const keep = () => { was.files = JSON.stringify(kept); window.name = JSON.stringify(was) }
+    window.said = []
+    const commands = {
+      opened: () => was.given ?? null, print_pdf: () => btoa('%PDF ' + document.querySelectorAll('#print article').length), closing() {}, colour_frame() {}, close_window: () => said.push('closed'), make_folder() {},
+      pick_save: ({ name }) => `D:\\稿\\${name}`,
+      stat: ({ path }) => { if (Object.keys(kept).some((f) => f.startsWith(`${path}\\`))) return { folder: true, modified: 1 }; if (!kept[path]) throw { name: 'NotFoundError', message: path }; return { modified: kept[path][1] } },
+      read_file: ({ path }) => new TextEncoder().encode(kept[path][0]).buffer,
+      write_file: async (bytes, { headers }) => { const path = decodeURIComponent(headers.path); kept[path] = [new TextDecoder().decode(bytes), (kept[path]?.[1] ?? 0) + 1]; keep(); const mine = kept[path][1]; window.meddle?.(kept[path]); return mine },
+    }
+    window.__TAURI_INTERNALS__ = { invoke: async (c, a, o) => commands[c](a, o) }
+  }]
+  const appInit = `(${app[1]})();${app[0]}`
+  test('Windows 版：路径代替授权，图片直接进 assets，关窗口前先存好', async (p) => {
+    await T(p, '# 乙'); await give(p, 'paste', { files: ['x.png'] }); await p.waitForTimeout(200); await K(p, 'Control+s'); await p.waitForFunction(() => files['D:\\稿\\乙.md'])
+    eq(await p.evaluate(() => Object.keys(files).filter((f) => /assets\\x-/.test(f)).length), 1); eq(await p.locator('#ask').count(), 0)
+    await p.click('#theme'); await p.check('#autosave'); await K(p, 'Escape'); await p.click('.ProseMirror h1'); await p.waitForTimeout(80); await K(p, 'End'); await T(p, '末'); await p.evaluate(() => desktop.closing()); eq(await p.evaluate(() => [files['D:\\稿\\乙.md'][0].split('\n')[0], said]), ['# 乙末', ['closed']])
+    await p.evaluate(() => { window.meddle = (f) => { f[0] = '别人改的'; f[1] += 50; window.meddle = null } }); await T(p, '了'); await K(p, 'Control+s'); await p.waitForTimeout(150); await T(p, '吗'); await p.waitForFunction(() => /Ctrl\+S/.test(document.querySelector('#state').textContent)); eq(await p.evaluate(() => files['D:\\稿\\乙.md'][0]), '别人改的'); await K(p, 'Control+s'); await p.click('#ask button[value="覆盖"]'); await p.waitForTimeout(150)
+    await p.evaluate(() => give('D:\\稿\\甲.md')); await p.reload(); await p.waitForFunction(() => document.querySelector('#name').textContent === '甲.md'); eq(await source(p), '甲')
+    await p.click('#source'); await p.fill('#raw', '![](assets/a.svg)'); await p.click('#source'); await p.waitForFunction(() => document.querySelector('.picture img')?.naturalWidth === 7)
+  }, appInit)
+  test('Windows 版：PDF 直接存成文件，不开打印窗口', async (p) => {
+    await p.evaluate(() => (window.print = () => said.push('print'))); await T(p, '# 丙'); await p.click('#export'); await p.check('#exporter input[value="pdf"]'); eq(await p.locator('#exporter').innerText().then((t) => t.includes('打印窗口')), false)
+    await p.click('#exgo'); await p.waitForFunction(() => files['D:\\稿\\丙.pdf']); await p.waitForTimeout(100); eq(await p.evaluate(() => [files['D:\\稿\\丙.pdf'][0], said, document.querySelector('#print').childElementCount, document.querySelector('#exporter').open]), ['%PDF 1', [], 0, false])
+  }, appInit)
+  test('Windows 版：路径的上下级', async (p) => {
+    eq(await p.evaluate(async () => { const f = desktop.revive({ kind: 'file', path: 'C:\\a.md' }); const g = desktop.revive({ kind: 'file', path: 'D:\\x\\y\\b.md' }); const x = desktop.revive({ kind: 'directory', path: 'D:\\x' }); return [f.parent().path, f.parent().at('assets'), g.parent().path, await x.resolve(g), await f.parent().resolve(g), await desktop.revive({ kind: 'directory', path: 'D:\\x\\y2' }).resolve(g), await desktop.revive({ kind: 'directory', path: 'd:\\X' }).resolve(g)] }), ['C:\\', 'C:\\assets', 'D:\\x\\y', ['y', 'b.md'], null, null, ['y', 'b.md']])
+  }, appInit)
+
+  test('还在写的时候又按 Ctrl+S，后打的字也存进去', async (p) => {
+    await p.evaluate(() => { const pick = window.showSaveFilePicker; window.showSaveFilePicker = async (o) => { const h = await pick(o); const open = h.createWritable; h.createWritable = async () => { await new Promise((ok) => setTimeout(ok, 300)); return open() }; return h } })
+    await T(p, '甲'); await K(p, 'Control+s'); await p.waitForTimeout(400); await T(p, '乙'); await K(p, 'Control+s'); await p.waitForFunction(() => disk['甲.md'])
+    await p.waitForTimeout(900); await T(p, '丙'); await K(p, 'Control+s'); await p.waitForTimeout(150); await T(p, '丁'); await K(p, 'Control+s'); await p.waitForTimeout(900); eq(await p.evaluate(() => disk['甲.md'].data), '甲乙丙丁\n')
+  }, fakeDisk)
 
   const chosen = tests.filter(([name]) => name.includes(only))
   const queue = [...chosen]

@@ -94,7 +94,7 @@ export function createPictures({ ask, toast, ownsDraft }) {
     locked = null
     missing = new Set()
     repaint()
-    const all = (await draft.get('folders').catch(() => null)) ?? []
+    const all = await draft.folders()
     const rest = []
     for (const d of all) if (!(await d.isSameEntry(dir).catch(() => true))) rest.push(d)
     draft.put('folders', [dir, ...rest].slice(0, 20)).catch(() => {})
@@ -126,7 +126,11 @@ export function createPictures({ ask, toast, ownsDraft }) {
       for (const [key, blob] of restored ?? []) keep(key, blob, true)
       if (!restored) remember()
       if (!handle) return
-      for (const dir of (await draft.get('folders').catch(() => null)) ?? []) {
+      if (handle.parent) {
+        folder = handle.parent()
+        return repaint()
+      }
+      for (const dir of await draft.folders()) {
         const at = await dir.resolve(handle).catch(() => null)
         if (!at || mine !== generation) continue
         if ((await dir.queryPermission({ mode: 'read' })) === 'granted') folder = await home(dir, handle)
@@ -169,6 +173,8 @@ export function createPictures({ ask, toast, ownsDraft }) {
     async place(used, handle, embed) {
       const fresh = [...new Set(used.filter(isLocal).map(keyOf))].filter((k) => known.get(k)?.fresh)
       if (!fresh.length) return true
+      // The Windows app knows the folder from the file's path, so there is nothing to ask.
+      if (handle?.parent) folder = handle.parent()
       let inFolder = !!handle && canPick()
       if (inFolder && !folder && !locked) {
         const a = await ask(tr('文稿里有 {n} 张新图片。存到文稿旁边的 assets 文件夹，还是嵌进文稿里？嵌入后只有一个文件，但会大很多。', { n: fresh.length }), ['取消', '嵌进文稿', '存到文件夹'])

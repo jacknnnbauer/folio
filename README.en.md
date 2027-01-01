@@ -37,6 +37,8 @@ npm run build   # writes 文匣.html and docs/folio.html
 npm test        # needs Playwright and Chromium
 ```
 
+The Windows app is in `desktop/`: a small Rust (Tauri) program showing the same page in a window, with direct access to files by path. GitHub Actions builds it on Windows after a push and tries it out; `文匣.exe` is in that run's artifacts. To build it yourself on Windows, run `cargo build --release --features custom-protocol` in `desktop/`.
+
 The website is in `docs/`, published with GitHub Pages.
 
 ## License
