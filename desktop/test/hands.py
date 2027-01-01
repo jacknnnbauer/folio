@@ -3,12 +3,19 @@ import re, sys, time
 from pywinauto import Desktop, keyboard
 from PIL import ImageGrab
 
+
+
+def ours(owner):
+    """Windows opens windows of its own accord now and then; only the editor's are to be typed into."""
+    return bool(owner) and ('Folio' in owner.window_text() or '文匣' in owner.window_text())
+
+
 what, *rest = sys.argv[1:]
 if what == 'shot':
     ImageGrab.grab().save(rest[0])
 elif what == 'dialog':  # dialog <picture> <path>, or no path to cancel
     for _ in range(50):
-        found = [w for w in Desktop(backend='win32').windows(class_name='#32770', visible_only=True)]
+        found = [w for w in Desktop(backend='win32').windows(class_name='#32770', visible_only=True) if ours(w.owner())]
         if found: break
         time.sleep(.2)
     else: sys.exit('no file window came up')
@@ -16,6 +23,7 @@ elif what == 'dialog':  # dialog <picture> <path>, or no path to cancel
     time.sleep(1)
     ImageGrab.grab().save(rest[0])
     print(box.window_text())
+    box.set_focus()
     # The name is selected and waiting to be typed over, as it is for a person.
     if len(rest) > 1:
         keyboard.send_keys(re.sub(r'[~+^%(){}]', r'{\g<0>}', rest[1]), with_spaces=True, pause=.01)
