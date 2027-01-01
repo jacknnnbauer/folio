@@ -607,6 +607,7 @@ export async function run(browser, only = process.env.ONLY ?? '') {
     await p.evaluate(() => { const pick = window.showSaveFilePicker; window.showSaveFilePicker = async (o) => { const h = await pick(o); const open = h.createWritable; h.createWritable = async () => { await new Promise((ok) => setTimeout(ok, 300)); return open() }; return h } })
     await T(p, '甲'); await K(p, 'Control+s'); await p.waitForTimeout(400); await T(p, '乙'); await K(p, 'Control+s'); await p.waitForFunction(() => disk['甲.md'])
     await p.waitForTimeout(900); await T(p, '丙'); await K(p, 'Control+s'); await p.waitForTimeout(150); await T(p, '丁'); await K(p, 'Control+s'); await p.waitForTimeout(900); eq(await p.evaluate(() => disk['甲.md'].data), '甲乙丙丁\n')
+    await T(p, '戊'); await K(p, 'Control+s'); await p.waitForTimeout(50); await p.click('#new'); await p.waitForTimeout(600); eq(await p.evaluate(() => [disk['甲.md'].data, document.querySelector('#name').textContent, !!document.querySelector('#ask')]), ['甲乙丙丁戊\n', '未命名', false])
   }, fakeDisk)
 
   const chosen = tests.filter(([name]) => name.includes(only))

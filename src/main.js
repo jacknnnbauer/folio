@@ -577,6 +577,9 @@ $('history').onkeydown = (e) => {
 
 /** Gives unsaved work a way out before it is replaced. False means stay. */
 async function settle() {
+  // A save that is still on its way to the disk needs no question.
+  await saving
+  await autoWriting
   if (!isDirty()) return true
   const a = await ask(tr('“{name}”还没保存。', { name: file.name || tr('未命名') }), ['取消', '不保存', '保存'])
   return a === '不保存' || (a === '保存' && (await saveFile()))
