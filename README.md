@@ -2,9 +2,9 @@
 
 <h1 align="center">文匣 Folio</h1>
 
-<p align="center">能折叠的离线 Markdown 编辑器，整个软件就是一个网页文件。</p>
+<p align="center">能折叠的离线 Markdown 编辑器，只有一个文件，有 Windows 版和网页版。</p>
 
-<p align="center"><a href="https://jacknnnbauer.github.io/folio/">官网</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">在浏览器里打开</a> · <a href="https://github.com/jacknnnbauer/folio/issues">反馈问题</a> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://jacknnnbauer.github.io/folio/">官网</a> · <a href="https://github.com/jacknnnbauer/folio/releases/latest/download/Folio.exe">下载 Windows 版</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">在浏览器里打开</a> · <a href="https://github.com/jacknnnbauer/folio/issues">反馈问题</a> · <a href="README.en.md">English</a></p>
 
 ![文匣里的一篇文稿](docs/assets/table.webp)
 
@@ -37,7 +37,7 @@ npm run build   # 生成 文匣.html 和 docs/folio.html
 npm test        # 需要能 require 到的 Playwright 和 Chromium
 ```
 
-Windows 版在 `desktop/`：一个 Rust（Tauri）小程序，窗口里是同一个网页，只是直接按路径读写文件。推送后由 GitHub Actions 在 Windows 上构建并试用，`文匣.exe` 在那次运行的 Artifacts 里。在 Windows 上也可以自己构建：在 `desktop/` 里运行 `cargo build --release --features custom-protocol`。
+Windows 版在 `desktop/`：一个 Rust（Tauri）小程序，窗口里是同一个网页，只是直接按路径读写文件。推送后由 GitHub Actions 在 Windows 上构建并试用。`desktop/tauri.conf.json` 里的版本号改了，试用通过后会自动发布到 Releases，说明写在 `desktop/RELEASE.md`。在 Windows 上也可以自己构建：在 `desktop/` 里运行 `cargo build --release --features custom-protocol`。
 
 官网在 `docs/`，用 GitHub Pages 发布。
 

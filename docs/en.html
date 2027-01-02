@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Folio: a Markdown editor that folds</title>
-<meta name="description" content="Folio is an offline Markdown editor in a single web page. Type / for toggles, tables and pictures, see the finished page as you write, and export to PDF or HTML. Free and open source.">
+<meta name="description" content="Folio is an offline Markdown editor in a single file, as a Windows app or a web page. Type / for toggles, tables and pictures, see the finished page as you write, and export to PDF or HTML. Free and open source.">
 <meta property="og:title" content="Folio">
 <meta property="og:description" content="Fold long writing as you go. An offline Markdown editor in one file, free and open source.">
 <link rel="alternate" hreflang="zh-CN" href="./">
@@ -25,11 +25,13 @@
 <main>
   <section class="hero wrap">
     <h1>Fold long writing as you go</h1>
-    <p class="lede">Folio is an offline Markdown editor, and the whole app is one web page. Double-click it and write. Nothing to install, no account, and your words stay on your own computer.</p>
+    <p class="lede">Folio is an offline Markdown editor in a single file. Double-click it and write. Nothing to install, no account, and your words stay on your own computer.</p>
     <p class="actions">
-      <a class="btn main" href="folio.html" download="Folio.html">Download Folio (6.8 MB)</a>
+      <a class="btn main" href="https://github.com/jacknnnbauer/folio/releases/latest/download/Folio.exe">Download for Windows (7.9 MB)</a>
+      <a class="btn" href="folio.html" download="Folio.html">Download the web page (6.8 MB)</a>
       <a class="btn" href="folio.html">Open in the browser</a>
     </p>
+    <p class="note">On a Mac or Linux, use the web page. Writing works the same there.</p>
   </section>
 
   <section class="stage wrap" aria-label="Try it">
@@ -96,14 +98,16 @@
   <section class="start wrap" id="start">
     <h2>Get started</h2>
     <ol>
-      <li><b>Download</b><span>You get one file, Folio.html. Keep it anywhere.</span></li>
-      <li><b>Double-click it</b><span>Chrome and Edge can save straight back to your file. In Firefox and Safari, saving downloads a copy.</span></li>
-      <li><b>Write, then press Ctrl+S</b><span>Unsaved text is kept in the browser and is still there when you come back.</span></li>
+      <li><b>Download</b><span>The Windows app is Folio.exe and the web page is Folio.html. Each is a single file you can keep anywhere.</span></li>
+      <li><b>Double-click it</b><span>For the web page, Chrome and Edge can save straight back to your file. In Firefox and Safari, saving downloads a copy.</span></li>
+      <li><b>Write, then press Ctrl+S</b><span>Unsaved text is kept on your computer and is still there when you come back.</span></li>
     </ol>
     <div class="faq">
+      <details><summary>Windows app or web page?</summary><p>Writing works the same in both. The Windows app opens .md files with a double-click, keeps automatic saving on after a restart without asking again, puts pictures straight into the folder beside your document, and saves PDFs directly. Each keeps its own drafts, settings and history, so press <kbd>Ctrl+S</kbd> before you switch.</p></details>
+      <details><summary>Windows says it protected my PC</summary><p>Choose More info, then Run anyway. The message appears because Folio has no paid signing certificate. GitHub builds the app directly from the public source code, and if you would rather not run it, the web page works too.</p></details>
       <details><summary>Is anything I write uploaded?</summary><p>No. Folio has no server and works without a connection. It goes online in one case only: if a document uses a picture from the web, opening it fetches that picture.</p></details>
       <details><summary>Do toggles work in other apps?</summary><p>Toggles are saved as standard &lt;details&gt;, which GitHub shows and opens as usual. Editors without support show plain text, and nothing is lost.</p></details>
-      <details><summary>How do I update?</summary><p>Download it again and replace the old file. Your documents are separate .md files and are not affected. Save what you are writing first.</p></details>
+      <details><summary>How do I update?</summary><p>Download it again and replace the old file, for the web page and the Windows app alike. Your documents are separate .md files and are not affected. Save what you are writing first.</p></details>
     </div>
   </section>
 </main>

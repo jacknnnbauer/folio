@@ -38,7 +38,7 @@ if (!process.env.DEBUG) {
   await writeFile(`docs/${name.slug}.html`, html)
   const size = (html.length / 1048576).toFixed(1)
   for (const [from, to] of [['index.html', 'docs/index.html'], ['en.html', 'docs/en.html'], ['README.md', 'README.md'], ['README.en.md', 'README.en.md']])
-    await writeFile(to, named(await read(`site/${from}`)).replace('{{size}}', size))
+    await writeFile(to, named(await read(`site/${from}`)).replaceAll('{{size}}', size))
   const themes = THEMES.map(({ id, name, dark, colors }) => ({ id, name, en: EN[name], dark, colors: Object.fromEntries(KEYS.map((k, i) => [k, colors[i]])) }))
   await writeFile('docs/themes.js', `const THEMES = ${JSON.stringify(themes)}\n${await read('site-themes.js')}`)
 }

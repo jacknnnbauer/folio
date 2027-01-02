@@ -2,9 +2,9 @@
 
 <h1 align="center">Folio</h1>
 
-<p align="center">An offline Markdown editor with toggles. The whole app is one web page.</p>
+<p align="center">An offline Markdown editor with toggles, in a single file: a Windows app or a web page.</p>
 
-<p align="center"><a href="https://jacknnnbauer.github.io/folio/en.html">Website</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">Open in the browser</a> · <a href="https://github.com/jacknnnbauer/folio/issues">Issues</a> · <a href="README.md">中文</a></p>
+<p align="center"><a href="https://jacknnnbauer.github.io/folio/en.html">Website</a> · <a href="https://github.com/jacknnnbauer/folio/releases/latest/download/Folio.exe">Download for Windows</a> · <a href="https://jacknnnbauer.github.io/folio/folio.html">Open in the browser</a> · <a href="https://github.com/jacknnnbauer/folio/issues">Issues</a> · <a href="README.md">中文</a></p>
 
 ![A document in Folio](docs/assets/table-en.webp)
 
@@ -37,7 +37,7 @@ npm run build   # writes 文匣.html and docs/folio.html
 npm test        # needs Playwright and Chromium
 ```
 
-The Windows app is in `desktop/`: a small Rust (Tauri) program showing the same page in a window, with direct access to files by path. GitHub Actions builds it on Windows after a push and tries it out; `文匣.exe` is in that run's artifacts. To build it yourself on Windows, run `cargo build --release --features custom-protocol` in `desktop/`.
+The Windows app is in `desktop/`: a small Rust (Tauri) program showing the same page in a window, with direct access to files by path. GitHub Actions builds it on Windows after a push and tries it out. When the version in `desktop/tauri.conf.json` changes and the trial passes, it is published to Releases with the notes in `desktop/RELEASE.md`. To build it yourself on Windows, run `cargo build --release --features custom-protocol` in `desktop/`.
 
 The website is in `docs/`, published with GitHub Pages.
 
