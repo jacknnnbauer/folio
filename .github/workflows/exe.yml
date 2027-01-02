@@ -47,3 +47,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: desktop/test/shots }
+  # A version number in tauri.conf.json that has no release yet gets one, once the trial has passed.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: exe, path: exe }
+      - run: |
+          v=$(jq -r .version desktop/tauri.conf.json)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is out already"; exit 0; fi
+          mv exe/*.exe Folio.exe
+          gh release create "v$v" Folio.exe --target "$GITHUB_SHA" --title "文匣 Folio $v" --notes-file desktop/RELEASE.md
